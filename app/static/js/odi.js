@@ -1,7 +1,8 @@
 // ── ODI · Clasificador Multi-Base de Datos (Multi-Colaborador & UX/UI) ─────────
 
 let odiFiles = [];
-let odiUnifiedRucMap = {};
+let odiQueryResults = {};
+let odiSearchSeq = 0;
 let odiAllSheets = [];
 const odiDisabledFileIds = new Set();
 let odiActiveScope = 'all'; // 'all' | 'my'
@@ -61,26 +62,26 @@ async function odiInitData() {
     const r = await fetch('/odi/api/data');
     if (!r.ok) {
       console.warn("API /odi/api/data status:", r.status);
-      odiApplyDataset({ files: [], unified_ruc_map: {}, all_sheets: [] });
+      odiApplyDataset({ files: [], all_sheets: [] });
       return;
     }
     const contentType = r.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
       console.warn("Respuesta no es JSON:", contentType);
-      odiApplyDataset({ files: [], unified_ruc_map: {}, all_sheets: [] });
+      odiApplyDataset({ files: [], all_sheets: [] });
       return;
     }
     const res = await r.json();
     odiApplyDataset(res);
   } catch (e) {
     console.error("Error al obtener datos almacenados de ODI:", e);
-    odiApplyDataset({ files: [], unified_ruc_map: {}, all_sheets: [] });
+    odiApplyDataset({ files: [], all_sheets: [] });
   }
 }
 
 function odiApplyDataset(res) {
   odiFiles = res.files || [];
-  odiUnifiedRucMap = res.unified_ruc_map || {};
+  odiQueryResults = {};
   odiAllSheets = res.all_sheets || [];
   if (res.current_user_id) {
     odiCurrentUserId = res.current_user_id;
@@ -175,8 +176,7 @@ function odiRenderBasesSwitchList() {
             ${authorPill}
           </div>
           <div class="odi-base-metrics-row">
-            <span><i class="fa-solid fa-id-card"></i> <b>${f.total_rucs.toLocaleString()}</b></span>
-            <span><i class="fa-regular fa-file-lines"></i> ${f.sheets_count} hojas</span>
+            <span><i class="fa-regular fa-clock"></i> ${odiEsc(String(f.uploaded_at || '—').replace(/(\d{1,2}:\d{2}):\d{2}$/, '$1'))}</span>
           </div>
         </div>
       </div>`;
@@ -255,7 +255,20 @@ function odiShowEmptyResults() {
   odiLastResults = [];
 }
 
-function odiClassifyList() {
+async function odiFetchQueryResults(queries) {
+  const missing = queries.filter(q => !(q in odiQueryResults));
+  if (!missing.length) return;
+  const r = await fetch('/odi/api/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ queries: missing })
+  });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const res = await r.json();
+  missing.forEach(q => { odiQueryResults[q] = (res.results || {})[q] || []; });
+}
+
+async function odiClassifyList() {
   if (!odiRucList) return;
 
   const queries = odiRucList.value
@@ -267,9 +280,20 @@ function odiClassifyList() {
   odiSetText(odiRucCount, unique.length ? `${unique.length} elemento(s)` : '0 elementos');
 
   if (!unique.length) {
+    odiSearchSeq++;
     odiShowEmptyResults();
     return;
   }
+
+  const seq = ++odiSearchSeq;
+  try {
+    await odiFetchQueryResults(unique.filter(q => q.length >= 2));
+  } catch (e) {
+    console.error('Error al buscar en ODI:', e);
+    odiToast('No se pudo consultar las bases. Reintenta.', 'error');
+    return;
+  }
+  if (seq !== odiSearchSeq) return;
 
   odiSetDisplay(odiResultsEmpty, 'none');
   if (odiResultFilterWrap) odiResultFilterWrap.classList.remove('hidden');
@@ -293,7 +317,7 @@ function odiClassifyList() {
     return row.html;
   }).join('');
 
-  if (odiResultsTable) odiResultsTable.innerHTML = rowsHtml;
+  if (odiResultsTable) odiResultsTable.innerHTML = odiBuildAggregate(odiLastResults) + rowsHtml;
   odiSetText(odiResultsStats, `${foundCount} de ${unique.length} encontrados`);
   odiSetDisplay(odiExportGroup, 'inline-flex');
 }
@@ -320,27 +344,7 @@ function odiBuildResultRow(query) {
     };
   }
 
-  let allEntries = odiUnifiedRucMap[cleanQ] || odiUnifiedRucMap[cleanQ.toUpperCase()] || [];
-
-  if (!allEntries.length) {
-    const upperQ = cleanQ.toUpperCase();
-    const cleanDigits = cleanQ.replace(/\D/g, '');
-
-    const matchedKeys = new Set();
-    Object.keys(odiUnifiedRucMap).forEach(key => {
-      const upperKey = key.toUpperCase();
-      const matchesText = upperKey === upperQ || (upperQ.length >= 3 && upperKey.includes(upperQ));
-      if (matchesText || (cleanDigits.length >= 7 && key.includes(cleanDigits))) {
-        matchedKeys.add(key);
-      }
-    });
-
-    const combined = [];
-    matchedKeys.forEach(k => {
-      if (odiUnifiedRucMap[k]) combined.push(...odiUnifiedRucMap[k]);
-    });
-    allEntries = combined;
-  }
+  const allEntries = odiQueryResults[cleanQ] || [];
 
   // Filtrar según bases activas
   const activeEntries = allEntries.filter(e => {
@@ -364,7 +368,9 @@ function odiBuildResultRow(query) {
 
     const fileCount = Object.keys(byFile).length;
     const fileGroupsHtml = Object.entries(byFile).map(([fname, sheetEntries]) => {
-      const sheetsHtml = sheetEntries.map(e => odiBuildSheetAccordion(cleanQ, e, false)).join('');
+      const sheetsHtml = sheetEntries
+        .filter(e => !(String(e.sheet || '').trim().toLowerCase() === ODI_SUMMARY_SHEET && e.rows && e.rows.length))
+        .map(e => odiBuildSheetAccordion(cleanQ, e, false)).join('');
       const uploaderText = sheetEntries[0]?.uploader_name ? ` · Subido por ${odiEsc(sheetEntries[0].uploader_name)}` : '';
 
       return `
@@ -394,6 +400,7 @@ function odiBuildResultRow(query) {
               <i class="fa-solid fa-circle-check"></i> Encontrado en ${fileCount} base${fileCount > 1 ? 's' : ''} (${activeEntries.length} coincidencia${activeEntries.length > 1 ? 's' : ''})
             </span>
           </div>
+          ${odiBuildSummaryBlock(byFile)}
           <div class="odi-match-groups-list">${fileGroupsHtml}</div>
         </div>`
     };
@@ -419,9 +426,286 @@ function odiBuildRowKv(row) {
     ? keys.map(k => `
         <div class="odi-kv-item">
           <span class="odi-kv-label">${odiEsc(k)}</span>
-          <span class="odi-kv-val">${odiEsc(row[k])}</span>
+          <span class="odi-kv-val">${odiIsEmptyVal(row[k]) ? '<span class="odi-no-tiene">No tiene</span>' : odiEsc(row[k])}</span>
         </div>`).join('')
     : `<p class="odi-card-note">Sin campos adicionales en este registro.</p>`;
+}
+
+const ODI_SUMMARY_SHEET = 'reporte resumen';
+const ODI_SUMMARY_FILES_OPEN = 1;
+
+const ODI_SUMMARY_GROUPS = [
+  { id: 'general', label: 'Datos generales', icon: 'fa-id-card',
+    re: /^(tipo documento|n documento|nombre|cod tipo contribuyente|tipo contribuyente|cod dependencia|dependencia|directorio|cod estado|estado|cod condicion|condicion)/ },
+  { id: 'ubicacion', label: 'Ubicación', icon: 'fa-location-dot',
+    re: /^(domicilio|referencia|codigo ubigeo|departamento|provincia|distrito)/ },
+  { id: 'actividad', label: 'Actividad económica', icon: 'fa-briefcase',
+    re: /(ciiu|comercio exterior|establecimientos)/ },
+  { id: 'fechas', label: 'Fechas y baja', icon: 'fa-calendar-days',
+    re: /^(fecha|cod motivo baja|motivo baja)/ },
+  { id: 'rentas', label: 'Régimen y rentas', icon: 'fa-file-invoice-dollar',
+    re: /^(regimen|rta |renta)/ },
+  { id: 'deuda', label: 'Deuda y movimientos', icon: 'fa-money-bill-transfer',
+    re: /^(deuda|saldo|itf|cpe|solicitudes|dams|drawback|operador|intermediarios|avsfp)/ },
+  { id: 'patrimonio', label: 'Patrimonio y registros', icon: 'fa-landmark',
+    re: /^(sunarp|ingemmet|indecopi|osce|acciones)/ }
+];
+
+const ODI_SUMMARY_TAGS = [
+  { key: 'deuda saldo total', label: 'Deuda', none: 'Sin deuda', hidden: true },
+  { key: 'saldo detracciones', label: 'Detracciones', none: 'Sin detracciones', hidden: true },
+  { key: 'rta 1ra', label: 'Renta 1ra', none: 'Sin renta 1ra', yes: true },
+  { key: 'rta 2da', label: 'Renta 2da', none: 'Sin renta 2da', yes: true },
+  { key: 'rta 3ra', label: 'Renta 3ra', none: 'Sin renta 3ra', yes: true },
+  { key: 'rta 4ta', label: 'Renta 4ta', none: 'Sin renta 4ta', yes: true },
+  { key: 'sunarp predios', label: 'Predios', none: 'Sin predios' },
+  { key: 'sunarp vehiculos', label: 'Vehículos', none: 'Sin vehículos' },
+  { key: 'osce contratos vigentes', label: 'Contratos OSCE', none: 'Sin contratos OSCE' },
+  { key: 'indecopi signos distintivos', label: 'Marcas', none: 'Sin marcas' },
+  { key: 'acciones y participaciones', label: 'Acciones', none: 'Sin acciones' }
+];
+
+const ODI_SUMMARY_KPIS = [
+  { key: 'deuda saldo total', label: 'Deuda total', warn: true },
+  { key: 'deuda saldo exigible', label: 'Deuda exigible', warn: true },
+  { key: 'rentas de 4ta', label: 'Rentas 4ta' },
+  { key: 'rentas de 5ta', label: 'Rentas 5ta' },
+  { key: 'saldo detracciones', label: 'Detracciones' }
+];
+
+function odiNormKey(k) {
+  return String(k || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function odiIsEmptyVal(v) {
+  const t = String(v ?? '').trim();
+  return t === '' || /^-+$/.test(t) || t.startsWith('1900-01-01');
+}
+
+function odiFmtVal(v) {
+  const t = String(v ?? '').trim();
+  const d = t.match(/^(\d{4})-(\d{2})-(\d{2})(?: 00:00:00)?$/);
+  return d ? `${d[3]}/${d[2]}/${d[1]}` : t;
+}
+
+function odiFmtMoney(v) {
+  const n = Number(String(v).replace(/,/g, ''));
+  return Number.isFinite(n) ? 'S/ ' + n.toLocaleString('es-PE', { maximumFractionDigits: 2 }) : String(v);
+}
+
+function odiStatusTone(v) {
+  const t = odiNormKey(v);
+  if (/^(activo|habido)/.test(t)) return 'ok';
+  if (/^(baja|no habido|suspension|no hallado)/.test(t)) return 'bad';
+  return 'warn';
+}
+
+// Reporte resumen por base: cabecera con estado, KPIs y secciones agrupadas.
+// Se arma con los datos ya cargados; solo la primera base queda abierta.
+function odiBuildSummaryBlock(byFile) {
+  const items = [];
+  Object.entries(byFile).forEach(([fname, entries]) => {
+    const e = entries.find(x => String(x.sheet || '').trim().toLowerCase() === ODI_SUMMARY_SHEET);
+    const row = e && e.rows && e.rows[0];
+    if (row && Object.keys(row).length) items.push({ fname, row });
+  });
+  if (!items.length) return '';
+
+  const html = items.map((it, i) => odiBuildSummaryItem(it, i < ODI_SUMMARY_FILES_OPEN)).join('');
+  return `<div class="odi-summary-block only-data">${html}</div>`;
+}
+
+function odiBuildSummaryItem({ fname, row }, open) {
+  const norm = {};
+  const groups = ODI_SUMMARY_GROUPS.map(g => ({ ...g, items: [] }));
+  const other = { id: 'otros', label: 'Otros campos', icon: 'fa-ellipsis', items: [] };
+
+  Object.keys(row).forEach(k => {
+    const nk = odiNormKey(k);
+    norm[nk] = row[k];
+    const g = groups.find(x => x.re.test(nk)) || other;
+    g.items.push({ k, v: row[k], empty: odiIsEmptyVal(row[k]) });
+  });
+
+  const name = norm['nombre razon social'];
+  const doc = [norm['tipo documento'], norm['n documento']].filter(v => !odiIsEmptyVal(v)).join(' ');
+  const badges = ['estado', 'condicion domicilio']
+    .filter(k => !odiIsEmptyVal(norm[k]))
+    .map(k => `<span class="odi-sum-badge ${odiStatusTone(norm[k])}">${odiEsc(norm[k])}</span>`).join('');
+
+  const kpis = ODI_SUMMARY_KPIS
+    .filter(c => !odiIsEmptyVal(norm[c.key]))
+    .map(c => `
+      <div class="odi-sum-kpi ${c.warn && Number(norm[c.key]) > 0 ? 'warn' : ''}">
+        <span class="odi-sum-kpi-label">${c.label}</span>
+        <span class="odi-sum-kpi-val">${odiEsc(odiFmtMoney(norm[c.key]))}</span>
+      </div>`).join('');
+
+  const tags = ODI_SUMMARY_TAGS.map(t => {
+    const v = norm[t.key];
+    if (v === undefined) return '';
+    const none = () => `<span class="odi-sum-tag none">${t.label}<b>No tiene</b></span>`;
+    if (odiIsEmptyVal(v) || (t.yes && !/^si$/i.test(String(v).trim()))) return none();
+    if (t.hidden) return '';
+    return t.yes
+      ? `<span class="odi-sum-tag">${t.label}</span>`
+      : `<span class="odi-sum-tag">${t.label}: ${odiEsc(odiFmtVal(v))}</span>`;
+  }).join('');
+
+  const sections = [...groups, other].filter(g => g.items.length).map(g => {
+    const filled = g.items.filter(x => !x.empty).length;
+    const cells = g.items.map(x => `
+      <div class="odi-kv-item ${x.empty ? 'is-empty' : ''}">
+        <span class="odi-kv-label">${odiEsc(x.k)}</span>
+        <span class="odi-kv-val">${x.empty ? '<span class="odi-no-tiene">No tiene</span>' : odiEsc(odiFmtVal(x.v))}</span>
+      </div>`).join('');
+    return `
+      <details class="odi-sum-group" data-filled="${filled}" ${filled && ['general', 'ubicacion'].includes(g.id) ? 'open' : ''}>
+        <summary><i class="fa-solid ${g.icon}"></i> ${g.label}
+          <span class="odi-sum-count">${filled}/${g.items.length}</span></summary>
+        <div class="odi-kv-grid">${cells}</div>
+      </details>`;
+  }).join('');
+
+  return `
+    <details class="odi-summary-item" ${open ? 'open' : ''}>
+      <summary class="odi-summary-head">
+        <span class="odi-summary-file"><i class="fa-solid fa-file-excel"></i> ${odiEsc(fname)}</span>
+        <span class="odi-summary-title">${odiEsc(name || doc || 'Reporte resumen')}</span>
+        ${badges}
+        <span class="odi-summary-tag">Reporte resumen</span>
+      </summary>
+      ${kpis ? `<div class="odi-sum-kpis">${kpis}</div>` : ''}
+      <label class="odi-sum-toggle">
+        <input type="checkbox" checked onchange="odiToggleOnlyData(this)"> Solo campos con datos
+      </label>
+      ${sections}
+    </details>`;
+}
+
+// Resumen agregado de la consulta: suma y cuenta los datos de "Reporte resumen"
+// de los RUCs buscados, y separa los que no tienen el dato.
+const ODI_AGG_GROUP_IDS = ['deuda', 'rentas', 'patrimonio'];
+const ODI_AGG_MAX_TITLE_RUCS = 25;
+
+function odiAggStats(people, key) {
+  let con = 0;
+  let sum = 0;
+  let numeric = true;
+  let yesNo = true;
+  const withData = [];
+  const without = [];
+
+  people.forEach(p => {
+    const v = p.norm[key];
+    if (odiIsEmptyVal(v)) {
+      without.push(p.ruc);
+      return;
+    }
+    const t = String(v).trim();
+    if (!/^(si|no)$/i.test(t)) yesNo = false;
+    const n = Number(t.replace(/,/g, ''));
+    if (Number.isFinite(n)) sum += n; else numeric = false;
+    withData.push({ ruc: p.ruc, t });
+  });
+
+  if (yesNo && withData.length) {
+    withData.filter(x => !/^si$/i.test(x.t)).forEach(x => without.push(x.ruc));
+    con = withData.filter(x => /^si$/i.test(x.t)).length;
+    return { con, without, sum: null };
+  }
+  return { con: withData.length, without, sum: numeric && withData.length ? sum : null };
+}
+
+function odiAggTitle(rucs) {
+  if (!rucs.length) return '';
+  const shown = rucs.slice(0, ODI_AGG_MAX_TITLE_RUCS).join(', ');
+  return odiEsc(rucs.length > ODI_AGG_MAX_TITLE_RUCS ? `${shown}… (+${rucs.length - ODI_AGG_MAX_TITLE_RUCS})` : shown);
+}
+
+function odiBuildAggregate(results) {
+  const found = results.filter(r => r.status === 'ENCONTRADO');
+  const people = [];
+  found.forEach(r => {
+    const e = (r.matches || []).find(x => String(x.sheet || '').trim().toLowerCase() === ODI_SUMMARY_SHEET);
+    const row = e && e.rows && e.rows[0];
+    if (!row) return;
+    const norm = {};
+    const labels = {};
+    Object.keys(row).forEach(k => { const nk = odiNormKey(k); norm[nk] = row[k]; labels[nk] = k; });
+    people.push({ ruc: r.ruc, norm, labels });
+  });
+  if (!people.length) return '';
+
+  const labelOf = {};
+  const keysByGroup = {};
+  people.forEach(p => Object.keys(p.norm).forEach(nk => {
+    labelOf[nk] = labelOf[nk] || p.labels[nk];
+    const g = ODI_SUMMARY_GROUPS.find(x => x.re.test(nk));
+    if (g && ODI_AGG_GROUP_IDS.includes(g.id)) {
+      keysByGroup[g.id] = keysByGroup[g.id] || [];
+      if (!keysByGroup[g.id].includes(nk)) keysByGroup[g.id].push(nk);
+    }
+  }));
+
+  const countBy = (key) => {
+    const m = {};
+    people.forEach(p => {
+      const v = p.norm[key];
+      if (!odiIsEmptyVal(v)) m[String(v).trim()] = (m[String(v).trim()] || 0) + 1;
+    });
+    return m;
+  };
+  const statusChips = ['estado', 'condicion domicilio'].map(key => {
+    const m = countBy(key);
+    return Object.entries(m).sort((a, b) => b[1] - a[1]).map(([v, n]) =>
+      `<span class="odi-sum-badge ${odiStatusTone(v)}">${odiEsc(v)} <b>${n}</b></span>`).join('');
+  }).join('');
+
+  const sections = ODI_SUMMARY_GROUPS.filter(g => keysByGroup[g.id]).map(g => {
+    const rows = keysByGroup[g.id].map(nk => {
+      const st = odiAggStats(people, nk);
+      const sumCell = st.sum !== null ? odiEsc(odiFmtMoney(st.sum)) : '';
+      const none = st.without.length
+        ? `<span class="odi-no-tiene" title="${odiAggTitle(st.without)}">No tiene ${st.without.length}</span>`
+        : '<span class="odi-agg-zero">—</span>';
+      return `
+        <tr class="${st.con ? '' : 'is-none'}">
+          <td>${odiEsc(labelOf[nk])}</td>
+          <td class="num"><b>${st.con}</b></td>
+          <td class="num">${sumCell}</td>
+          <td>${none}</td>
+        </tr>`;
+    }).join('');
+    return `
+      <div class="odi-agg-group">
+        <div class="odi-agg-group-title"><i class="fa-solid ${g.icon}"></i> ${g.label}</div>
+        <table class="odi-agg-table">
+          <thead><tr><th>Campo</th><th class="num">Con datos</th><th class="num">Suma</th><th>Sin datos</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+  }).join('');
+
+  const missing = found.length - people.length;
+  return `
+    <details class="odi-agg-card" open>
+      <summary>
+        <span class="odi-agg-title"><i class="fa-solid fa-chart-column"></i> Resumen de la consulta</span>
+        <span class="odi-agg-sub">${people.length} RUC con Reporte resumen${missing > 0 ? ` · ${missing} sin esa hoja` : ''} · de ${results.length} consultados</span>
+      </summary>
+      ${statusChips ? `<div class="odi-agg-chips">${statusChips}</div>` : ''}
+      <div class="odi-agg-grid">${sections}</div>
+      <p class="odi-agg-note">Si un RUC está en varias bases, se toma el primer Reporte resumen encontrado.</p>
+    </details>`;
+}
+
+function odiToggleOnlyData(cb) {
+  const block = cb.closest('.odi-summary-block');
+  if (!block) return;
+  block.classList.toggle('only-data', cb.checked);
+  block.querySelectorAll('.odi-sum-toggle input').forEach(o => { o.checked = cb.checked; });
 }
 
 function odiBuildSheetAccordion(ruc, entry, open) {

@@ -145,13 +145,29 @@ def rebuild_excel_from_data(file_info: dict) -> io.BytesIO:
     return stream
 
 
+_data_cache: dict = {"sig": None, "data": None, "index": None}
+
+
+def _file_signature(filepath: str):
+    try:
+        st = os.stat(filepath)
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
 def load_odi_data() -> dict:
+    """Carga odi_data.json; reutiliza la copia en memoria mientras el archivo no cambie."""
     filepath = get_odi_data_filepath()
-    if os.path.exists(filepath):
+    sig = _file_signature(filepath)
+    if sig is not None and _data_cache["sig"] == sig and _data_cache["data"] is not None:
+        return _data_cache["data"]
+    if sig is not None:
         try:
             with open(filepath, "r", encoding=_UTF_8) as f:
                 data = json.load(f)
                 if isinstance(data, dict) and _FILES in data:
+                    _data_cache.update(sig=sig, data=data, index=None)
                     return data
         except Exception as e:
             print(f"Error cargando odi_data.json: {e}")
@@ -161,10 +177,11 @@ def load_odi_data() -> dict:
 def save_odi_data(data: dict):
     filepath = get_odi_data_filepath()
     with open(filepath, "w", encoding=_UTF_8) as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+        json.dump(data, f, ensure_ascii=False)
+    _data_cache.update(sig=None, data=None, index=None)
 
 
-def build_unified_payload(data: dict, current_user=None) -> dict:
+def build_unified_payload(data: dict, current_user=None, include_map: bool = False) -> dict:
     files = data.get(_FILES, [])
     files_summary = []
     unified_ruc_map: dict[str, list[dict]] = {}
@@ -210,29 +227,71 @@ def build_unified_payload(data: dict, current_user=None) -> dict:
                 }
             )
 
-        for ruc, entries in f.get(_RUC_MAP, {}).items():
-            for entry in entries:
-                unified_ruc_map.setdefault(ruc, []).append(
-                    {
-                        "file_id": fid,
-                        "file_name": fname,
-                        _UPLOADER_ID: uploader_id,
-                        "uploader_name": uploader_name,
-                        _SHEET: entry.get(_SHEET),
-                        "rows": entry.get("rows", []),
-                    }
-                )
+        if include_map:
+            _append_file_entries(unified_ruc_map, f, uploader_name)
 
     return {
         "success": True,
         "has_data": len(files) > 0,
         "total_files": len(files),
-        _TOTAL_RUCS: len(unified_ruc_map),
+        _TOTAL_RUCS: len(unified_ruc_map) if include_map else _count_unique_rucs(files),
         "current_user_id": curr_uid,
         _FILES: files_summary,
         "all_sheets": all_sheets,
-        "unified_ruc_map": unified_ruc_map,
+        **({"unified_ruc_map": unified_ruc_map} if include_map else {}),
     }
+
+
+def _append_file_entries(unified_ruc_map: dict, f: dict, uploader_name: str):
+    for ruc, entries in f.get(_RUC_MAP, {}).items():
+        for entry in entries:
+            unified_ruc_map.setdefault(ruc, []).append(
+                {
+                    "file_id": f.get("id"),
+                    "file_name": f.get(_FILENAME),
+                    _UPLOADER_ID: f.get(_UPLOADER_ID),
+                    "uploader_name": uploader_name,
+                    _SHEET: entry.get(_SHEET),
+                    "rows": entry.get("rows", []),
+                }
+            )
+
+
+def _count_unique_rucs(files: list) -> int:
+    keys: set = set()
+    for f in files:
+        keys.update(f.get(_RUC_MAP, {}).keys())
+    return len(keys)
+
+
+def get_ruc_index(data: dict) -> dict:
+    """Mapa clave -> entradas de todas las bases, cacheado hasta que cambie el archivo."""
+    if _data_cache["index"] is not None and _data_cache["data"] is data:
+        return _data_cache["index"]
+    index: dict[str, list[dict]] = {}
+    for f in data.get(_FILES, []):
+        _append_file_entries(index, f, f.get(_UPLOADED_BY, "—"))
+    if _data_cache["data"] is data:
+        _data_cache["index"] = index
+    return index
+
+
+def search_index(index: dict, query: str) -> list[dict]:
+    """Misma regla de coincidencia que usaba el front: exacta, o texto/dígitos contenidos en la clave."""
+    q = query.strip()
+    if len(q) < 2:
+        return []
+    exact = index.get(q) or index.get(q.upper())
+    if exact:
+        return exact
+    upper_q = q.upper()
+    digits = "".join(ch for ch in q if ch.isdigit())
+    found: list[dict] = []
+    for key, entries in index.items():
+        upper_key = key.upper()
+        if upper_key == upper_q or (len(upper_q) >= 3 and upper_q in upper_key) or (len(digits) >= 7 and digits in key):
+            found.extend(entries)
+    return found
 
 
 @router.get("/")
@@ -257,6 +316,14 @@ async def get_stored_data(request: Request):
     user = getattr(request.state, "user", None)
     data = load_odi_data()
     return build_unified_payload(data, current_user=user)
+
+
+@router.post("/api/search")
+async def search_keys(request: Request):
+    body = await request.json()
+    queries = [str(q) for q in (body.get("queries") or [])][:5000]
+    index = get_ruc_index(load_odi_data())
+    return {"results": {q: search_index(index, q) for q in queries}}
 
 
 def _uploader_info(user):
