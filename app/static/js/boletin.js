@@ -104,13 +104,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const d1 = new Date(start + "T00:00:00");
         const d2 = new Date(end + "T00:00:00");
 
-        const current = new Date(d1);
-        while (current <= d2) {
-            const y = current.getFullYear();
-            const m = String(current.getMonth() + 1).padStart(2, '0');
-            const d = String(current.getDate()).padStart(2, '0');
+        for (let day = d1; day <= d2; day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1)) {
+            const y = day.getFullYear();
+            const m = String(day.getMonth() + 1).padStart(2, '0');
+            const d = String(day.getDate()).padStart(2, '0');
             selectedDates.add(`${y}-${m}-${d}`);
-            current.setDate(current.getDate() + 1);
         }
     }
 

@@ -215,7 +215,7 @@ class CSV2ExcelProcessor:
         return "text"
 
     def _looks_like_currency(self, col_lower: str, non_empty: List[str]) -> bool:
-        is_currency = any(re.match(r"^S/|S/\.|[$€]\s?[\d.,]+$", s) for s in non_empty)
+        is_currency = any(re.match(r"^(?:S/|[$€]\s?[\d.,]+$)", s) for s in non_empty)
         return is_currency or any(term in col_lower for term in self._CURRENCY_TERMS)
 
     @staticmethod
