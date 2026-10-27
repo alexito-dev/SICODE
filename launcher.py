@@ -94,6 +94,8 @@ from app.main import app
 server_instance = None
 running_thread = None
 
+ESQUEMA_LOCAL = "http"  # acceso por la red local, sin certificado
+
 # Acceso LAN: el servidor escucha en todas las interfaces (configurable con SICODE_HOST)
 HOST_LAN = os.environ.get("SICODE_HOST", "0.0.0.0")  # NOSONAR: acceso LAN intencional
 # Destino solo para averiguar la IP local de salida (no se envía ningún dato)
@@ -226,7 +228,7 @@ def start_server():
 
 def confirm_start():
     local_ip = get_local_ip()
-    url = f"http://{local_ip}:8000"
+    url = f"{ESQUEMA_LOCAL}://{local_ip}:8000"
 
     lbl_status.config(text="● EJECUTANDO", fg="#2ecc71")  # Verde
     lbl_ip.config(text=f"Disponible en:\n{url}")
