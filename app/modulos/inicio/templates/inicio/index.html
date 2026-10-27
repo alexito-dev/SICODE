@@ -407,13 +407,14 @@
 
 </div>
 
+<script id="server-order-data" type="application/json">{{ app_order_data|tojson }}</script>
 <script>
 /* ==============================================================
    DRAG & DROP — SWAP con persistencia en servidor
    ============================================================== */
 
 // Orden del servidor (inyectado por Jinja2)
-const SERVER_ORDER = JSON.parse({{ app_order|tojson }});
+const SERVER_ORDER = JSON.parse(document.getElementById('server-order-data').textContent);
 
 let draggedCard = null;
 let dropTarget = null;

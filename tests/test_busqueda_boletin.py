@@ -148,6 +148,19 @@ def test_boletin_busqueda_asincrona(boletin, carpeta):
     assert eventos[-1]["type"] == "complete"
 
 
-def test_boletin_paginas(client):
+def test_boletin_paginas(client, monkeypatch):
+    from app.modulos.boletin import router as bol
+
+    async def sin_red(anio, mes):
+        return [{"fecha": "2024-01-05", "titulo": "BO20240105", "url_online": "u"}]
+
+    monkeypatch.setattr(bol.processor, "obtener_pdfs_mes", sin_red)
     assert client.get("/boletin/").status_code == 200
-    assert client.get("/boletin/api/calendar", params={"anio": "2024", "mes": "01"}).status_code in (200, 500)
+    r = client.get("/boletin/api/calendar", params={"anio": "2024", "mes": "01"})
+    assert r.status_code == 200 and r.json()["data"][0]["titulo"] == "BO20240105"
+
+    async def falla(anio, mes):
+        raise RuntimeError("sin conexion")
+
+    monkeypatch.setattr(bol.processor, "obtener_pdfs_mes", falla)
+    assert client.get("/boletin/api/calendar", params={"anio": "2024", "mes": "01"}).status_code == 500

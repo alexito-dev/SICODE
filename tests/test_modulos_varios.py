@@ -170,3 +170,12 @@ def test_inicio_orden_de_apps(client):
 
 def test_qbot(client):
     assert client.get("/qbot/").status_code == 200
+
+
+def test_inicio_entrega_el_orden_guardado(client):
+    assert client.post("/api/app-order", json={"order": ["odi", "ribot"]}).status_code == 200
+    pagina = client.get("/").text
+    assert 'id="server-order-data"' in pagina
+    assert "odi" in pagina
+    assert client.delete("/api/app-order").status_code == 200
+    assert 'type="application/json">null<' in client.get("/").text

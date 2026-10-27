@@ -189,7 +189,7 @@ async def forgot_password_submit(request: Request, email: str = Form(...), db: S
 async def reset_password_page(request: Request, token: str, db: Session = Depends(get_db)):
     """Valida el token y muestra el formulario de nueva clave."""
     token_rec = (
-        db.query(PasswordResetToken).filter(PasswordResetToken.token == token, not PasswordResetToken.used).first()
+        db.query(PasswordResetToken).filter(PasswordResetToken.token == token, PasswordResetToken.used.is_(False)).first()
     )
 
     if not token_rec or token_rec.is_expired:
@@ -215,7 +215,7 @@ async def reset_password_submit(
         )
 
     token_rec = (
-        db.query(PasswordResetToken).filter(PasswordResetToken.token == token, not PasswordResetToken.used).first()
+        db.query(PasswordResetToken).filter(PasswordResetToken.token == token, PasswordResetToken.used.is_(False)).first()
     )
 
     if not token_rec or token_rec.is_expired:

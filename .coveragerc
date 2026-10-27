@@ -6,6 +6,8 @@ omit =
     app/static/*
     launcher.py
     pyi_hooks/*
+    mass_replace.py
+    ./test_*.py
 
 [report]
 exclude_lines =

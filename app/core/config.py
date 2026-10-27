@@ -13,6 +13,11 @@ _FROZEN = "frozen"
 #   D:\SICODE\DATA   -> archivos de trabajo generados por los módulos
 #   D:\SICODE\LOGS   -> registros de errores
 def _resolve_sicode_root() -> str:
+    forzada = os.environ.get("SICODE_ROOT")  # permite aislar los datos (por ejemplo, en pruebas)
+    if forzada:
+        os.makedirs(forzada, exist_ok=True)
+        return forzada
+
     try:
         candidate_d = r"D:\SICODE"
         if os.path.exists("D:\\"):

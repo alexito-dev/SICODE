@@ -40,5 +40,9 @@ class PasswordResetToken(Base):
     user = relationship("User")
 
     @property
+    def is_expired(self) -> bool:
+        return datetime.datetime.now() > self.expires_at
+
+    @property
     def is_expired(self):
         return datetime.datetime.now() > self.expires_at

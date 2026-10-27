@@ -12,7 +12,9 @@ if RAIZ not in sys.path:
     sys.path.insert(0, RAIZ)
 os.chdir(RAIZ)
 
-_DB = os.path.join(tempfile.mkdtemp(prefix="sicode_test_"), "test.db")
+_RAIZ_DATOS = tempfile.mkdtemp(prefix="sicode_test_")
+os.environ["SICODE_ROOT"] = _RAIZ_DATOS  # los datos de las pruebas nunca tocan la carpeta real de SICODE
+_DB = os.path.join(_RAIZ_DATOS, "test.db")
 os.environ["DATABASE_URL"] = "sqlite:///" + _DB.replace(chr(92), "/")
 
 

@@ -32,8 +32,13 @@ async def pagina_inicio(request: Request):
         finally:
             db.close()
 
+    try:
+        order_data = json.loads(app_order) if app_order else None
+    except ValueError:
+        order_data = None
+
     return templates.TemplateResponse(
-        "inicio/index.html", {"request": request, "titulo": "Panel Principal", "app_order": app_order or "null"}
+        "inicio/index.html", {"request": request, "titulo": "Panel Principal", "app_order_data": order_data}
     )
 
 

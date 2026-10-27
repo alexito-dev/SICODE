@@ -3,7 +3,6 @@ MEFProy Service - Conector y automatizador para la plataforma de Proyectos PTE d
 """
 
 import urllib.request
-import ssl
 import json
 import io
 import os
@@ -167,10 +166,7 @@ def _parsear_filas(raw_rows, minimo_celdas: int, convertir) -> list:
 
 class MEFProyService:
     def __init__(self):
-        # Verificación de certificado activa (por defecto en PROTOCOL_TLS_CLIENT); si falla, se usan curl/PowerShell
-        self.ssl_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        self.ssl_ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-        self.ssl_ctx.load_default_certs()
+        pass
 
     def _get_headers(self, id_ue: str = "818", periodo: str = "2026") -> Dict[str, str]:
         return {
@@ -306,7 +302,7 @@ class MEFProyService:
                 headers = self._get_headers(id_ue=id_ue, periodo=periodo)
 
                 req = urllib.request.Request(url, data=data_bytes, headers=headers)
-                with urllib.request.urlopen(req, context=self.ssl_ctx, timeout=12) as resp:
+                with urllib.request.urlopen(req, timeout=12) as resp:
                     raw = resp.read().decode("utf-8-sig", errors=_IGNORE)
                     return json.loads(raw)
             except Exception as err_urllib:

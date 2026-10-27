@@ -113,3 +113,63 @@ def test_repositorio_subir_listar_descargar_borrar(client):
 def test_repositorio_inexistente(client):
     assert client.get("/repositorio/download/999999").status_code == 404
     assert client.delete("/repositorio/api/archivos/999999").status_code == 404
+
+
+# ── recuperación de contraseña ─────────────────────────────────────────────
+def test_recuperacion_de_contrasena_completa(client, monkeypatch):
+    from app.core.database import SessionLocal
+    from app.modulos.auth import router as auth
+    from app.modulos.auth.models import PasswordResetToken, User
+
+    enviados = []
+    monkeypatch.setattr(auth, "send_password_reset_email", lambda a, b, c: enviados.append(c) or True)
+    r = client.post("/forgot-password", data={"email": "tester@example.test"})
+    assert r.status_code == 200 and enviados
+    token = enviados[0].split("token=")[1]
+    assert client.get("/reset-password", params={"token": token}).status_code == 200
+    distinta = client.post("/reset-password", data={"token": token, "password": CLAVE_NUEVA, "confirm_password": CLAVE_INCORRECTA})
+    assert "no coinciden" in distinta.text
+    ok = client.post("/reset-password", data={"token": token, "password": CLAVE, "confirm_password": CLAVE})
+    assert ok.status_code == 303 and "/login" in ok.headers["location"]
+    db = SessionLocal()
+    assert db.query(PasswordResetToken).filter_by(token=token).first().used is True
+    assert db.query(User).filter_by(username="tester").first().password == CLAVE
+    db.close()
+    usado = client.get("/reset-password", params={"token": token})
+    assert usado.status_code in (302, 303, 307)
+
+
+def test_token_invalido_y_correo_sin_smtp(client):
+    assert client.get("/reset-password", params={"token": "no-existe"}).status_code in (302, 303, 307)
+    r = client.post("/reset-password", data={"token": "no-existe", "password": CLAVE, "confirm_password": CLAVE})
+    assert r.status_code == 303
+    from app.modulos.auth import router as auth
+
+    assert auth.send_password_reset_email("a@example.test", "Ana", "http://localhost/x") is False
+
+
+def test_correo_con_smtp_simulado(monkeypatch):
+    from app.modulos.auth import router as auth
+
+    class Servidor:
+        def __init__(self, *a):
+            self.enviado = False
+
+        def starttls(self):
+            pass
+
+        def login(self, u, p):
+            pass
+
+        def send_message(self, m):
+            self.enviado = True
+
+        def quit(self):
+            pass
+
+    monkeypatch.setattr(auth.settings, "SMTP_USER", "u@example.test")
+    monkeypatch.setattr(auth.settings, "SMTP_PASSWORD", CLAVE)
+    monkeypatch.setattr(auth.smtplib, "SMTP", Servidor)
+    assert auth.send_password_reset_email("a@example.test", "Ana", "http://localhost/x") is True
+    monkeypatch.setattr(auth.smtplib, "SMTP", lambda *a: (_ for _ in ()).throw(OSError("sin red")))
+    assert auth.send_password_reset_email("a@example.test", "Ana", "http://localhost/x") is False
