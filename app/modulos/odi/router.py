@@ -3,6 +3,8 @@ import os
 import json
 import shutil
 from datetime import datetime
+from starlette.concurrency import run_in_threadpool
+from app.core.archivos import leer_bytes
 from fastapi import APIRouter, Request, Depends, UploadFile, File
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import JSONResponse, Response
@@ -476,8 +478,7 @@ async def download_excel_file(file_id: str):
     raw_path = os.path.join(storage_dir, f"{file_id}.xlsx")
 
     if os.path.exists(raw_path):
-        with open(raw_path, "rb") as rf:
-            file_bytes = rf.read()
+        file_bytes = await run_in_threadpool(leer_bytes, raw_path)
     else:
         # Reconstrucción de respaldo si el archivo se subió antes de habilitar almacenamiento físico
         rebuilt = rebuild_excel_from_data(file_info)

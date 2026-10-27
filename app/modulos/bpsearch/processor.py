@@ -338,6 +338,7 @@ class BPSearchProcessor:
             pdf.ln(2)
 
         try:
-            return pdf.output(dest="S").encode(_LATIN_1)
+            salida = pdf.output(dest="S")
+            return salida.encode(_LATIN_1) if isinstance(salida, str) else bytes(salida)
         except Exception:
             return b""

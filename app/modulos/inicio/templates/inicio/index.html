@@ -413,7 +413,7 @@
    ============================================================== */
 
 // Orden del servidor (inyectado por Jinja2)
-const SERVER_ORDER = JSON.parse('{{ app_order|safe }}');
+const SERVER_ORDER = JSON.parse({{ app_order|tojson }});
 
 let draggedCard = null;
 let dropTarget = null;

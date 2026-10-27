@@ -1,5 +1,7 @@
 import os
 import math
+from starlette.concurrency import run_in_threadpool
+from app.core.archivos import guardar_bytes_en_carpeta
 from fastapi import APIRouter, Request, UploadFile, File, Form
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import JSONResponse
@@ -342,9 +344,7 @@ async def save_to_desktop(file: UploadFile = File(...), annotations: str = Form(
             saved_paths = []
             for p in paths_to_save:
                 try:
-                    os.makedirs(os.path.dirname(p), exist_ok=True)
-                    with open(p, "wb") as f_out:
-                        f_out.write(pdf_bytes)
+                    await run_in_threadpool(guardar_bytes_en_carpeta, p, pdf_bytes)
                     saved_paths.append(p)
                 except Exception:
                     pass

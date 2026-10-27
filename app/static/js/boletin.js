@@ -251,7 +251,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function getAllSelectedPdfs() {
         let all = [];
-        const sorted = Array.from(selectedDates).sort();
+        const sorted = Array.from(selectedDates).sort((a, b) => a.localeCompare(b));
         sorted.forEach(dateKey => {
             const [y, m, d] = dateKey.split('-');
             const monthKey = `${y}-${m}`;

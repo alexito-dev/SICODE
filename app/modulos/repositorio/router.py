@@ -10,6 +10,7 @@ import urllib.parse
 from datetime import datetime
 from typing import List, Optional
 
+from starlette.concurrency import run_in_threadpool
 from fastapi import APIRouter, Request, UploadFile, File, Form, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.templating import Jinja2Templates
@@ -195,10 +196,13 @@ async def subir_archivos(
 
             # Escribir el archivo por bloques para soportar archivos pesados (ZIP, RAR, etc.) sin consumir toda la RAM
             total_bytes = 0
-            with open(dest_path, "wb") as buffer:
+            buffer = await run_in_threadpool(open, dest_path, "wb")
+            try:
                 while chunk := await file_item.read(1024 * 1024):  # Bloques de 1 MB
-                    buffer.write(chunk)
+                    await run_in_threadpool(buffer.write, chunk)
                     total_bytes += len(chunk)
+            finally:
+                await run_in_threadpool(buffer.close)
 
             formatted_size = format_file_size(total_bytes)
 

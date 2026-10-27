@@ -1,11 +1,11 @@
+from starlette.concurrency import run_in_threadpool
+from app.core.archivos import copiar_a_temporal, dataframe_a_temporal
 from fastapi import APIRouter, Request, UploadFile, File, Form, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
 from fastapi.templating import Jinja2Templates
 import os
-import shutil
 import pandas as pd
 from datetime import datetime
-import tempfile
 import uuid
 
 from app.core.config import settings
@@ -42,13 +42,8 @@ async def process_cruce(
 ):
     try:
         # Create temp files for logic processing
-        with tempfile.NamedTemporaryFile(delete=False, suffix=_XLSX) as tmp_deuda:
-            shutil.copyfileobj(deuda_file.file, tmp_deuda)
-            path_deuda = tmp_deuda.name
-
-        with tempfile.NamedTemporaryFile(delete=False, suffix=_XLSX) as tmp_pagos:
-            shutil.copyfileobj(pagos_file.file, tmp_pagos)
-            path_pagos = tmp_pagos.name
+        path_deuda = await run_in_threadpool(copiar_a_temporal, deuda_file.file, _XLSX)
+        path_pagos = await run_in_threadpool(copiar_a_temporal, pagos_file.file, _XLSX)
 
         if modulo == "FRACC":
             df, monto_acogido = ejecutar_cruce_fracc(path_deuda, path_pagos, ria_num)
@@ -81,9 +76,7 @@ async def download_results(file_id: str):
 
     df = results_cache[file_id]
 
-    with tempfile.NamedTemporaryFile(delete=False, suffix=_XLSX) as tmp:
-        output_path = tmp.name
-        df.to_excel(output_path, index=False)
+    output_path = await run_in_threadpool(dataframe_a_temporal, df, _XLSX)
 
     return FileResponse(
         output_path,

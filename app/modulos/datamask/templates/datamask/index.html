@@ -1084,7 +1084,7 @@ function createTextBox(pageIdx, rx, ry, initialText = '', rw = 0.3, rh = 0.08, i
   }
 
   const item = {
-    id: 'txt_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+    id: 'txt_' + Date.now() + '_' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36),
     pageIdx,
     type: 'text',
     x: rx,
@@ -1131,7 +1131,7 @@ function _instantiateImageBox(pageIdx, rx, ry, dataUrl, rw, rh, rot = 0) {
   }
 
   const item = {
-    id: 'img_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+    id: 'img_' + Date.now() + '_' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36),
     pageIdx,
     type: 'image',
     x: rx,

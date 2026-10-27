@@ -1,3 +1,5 @@
+from starlette.concurrency import run_in_threadpool
+from app.core.archivos import leer_bytes
 from fastapi import APIRouter, Request, Depends
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
@@ -219,8 +221,7 @@ async def preview_document(row: Dict[str, Any]):
 
     # Leer el PDF devuelto
     if os.path.exists(temp_pdf_path):
-        with open(temp_pdf_path, "rb") as f:
-            pdf_bytes = f.read()
+        pdf_bytes = await run_in_threadpool(leer_bytes, temp_pdf_path)
     else:
         if os.path.exists(temp_docx_path):
             os.remove(temp_docx_path)

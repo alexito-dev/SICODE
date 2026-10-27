@@ -24,7 +24,7 @@ async def scadbot_home(request: Request):
 async def verify_folders():
     # Mock simulation of long running process
     # In reality this would check folders
-    import random
+    import secrets
 
     results = []
 
@@ -32,7 +32,7 @@ async def verify_folders():
     pedidos_mock = range(242448, 242460)
 
     for p in pedidos_mock:
-        status = random.choice(["ok", "missing_folder", "missing_txt"])  # NOSONAR (datos demo)
+        status = secrets.choice(["ok", "missing_folder", "missing_txt"])
         results.append(
             {
                 "pedido": str(p),

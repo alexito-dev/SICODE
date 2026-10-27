@@ -1,0 +1,13 @@
+[run]
+source = .
+relative_files = True
+omit =
+    */__pycache__/*
+    app/static/*
+    launcher.py
+    pyi_hooks/*
+
+[report]
+exclude_lines =
+    pragma: no cover
+    if __name__ == .__main__.:

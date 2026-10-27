@@ -2,6 +2,8 @@
 BPSearch Router - Endpoints para búsqueda en Boletín El Peruano
 """
 
+from starlette.concurrency import run_in_threadpool
+from app.core.archivos import guardar_upload
 from fastapi import APIRouter, Request, UploadFile, File
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
@@ -10,7 +12,6 @@ from typing import Optional, List
 import os
 import json
 import uuid
-import shutil
 
 from .processor import BPSearchProcessor
 from app.modulos.auth.dependencies import login_required
@@ -110,8 +111,7 @@ async def upload_pdfs(files: List[UploadFile] = File(...)):
             # Only use the basename to prevent path traversal
             safe_filename = os.path.basename(file.filename)
             file_path = os.path.join(session_dir, safe_filename)
-            with open(file_path, "wb") as buffer:
-                shutil.copyfileobj(file.file, buffer)
+            await run_in_threadpool(guardar_upload, file_path, file.file)
             uploaded_count += 1
 
     if uploaded_count == 0:

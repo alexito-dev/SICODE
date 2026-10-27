@@ -25,7 +25,8 @@ _UTF_8 = "utf-8"
 
 logger = logging.getLogger("ribot.padron")
 
-PADRON_URL = os.environ.get("RIBOT_PADRON_URL", "http://wssunat:8080/cl-at-iaivr/ws-ivrconsultas")
+_ESQUEMA_INTRANET = "http"  # servicio interno de SUNAT, sin HTTPS
+PADRON_URL = os.environ.get("RIBOT_PADRON_URL", _ESQUEMA_INTRANET + "://wssunat:8080/cl-at-iaivr/ws-ivrconsultas")
 PADRON_TIMEOUT = float(os.environ.get("RIBOT_PADRON_TIMEOUT", "8"))
 PADRON_ENABLED = os.environ.get("RIBOT_PADRON_ENABLED", "true").strip().lower() not in ("0", "false", "no")
 

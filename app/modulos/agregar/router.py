@@ -1,3 +1,5 @@
+from starlette.concurrency import run_in_threadpool
+from app.core.archivos import guardar_bytes
 from fastapi import APIRouter, Request, Depends, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
@@ -117,8 +119,7 @@ async def upload_excel(file: UploadFile = File(...)):
     dest_path = os.path.join(DB_DIR, os.path.basename(file.filename))
 
     content = await file.read()
-    with open(dest_path, "wb") as f:
-        f.write(content)
+    await run_in_threadpool(guardar_bytes, dest_path, content)
 
     set_active_excel_path(dest_path)
     return {

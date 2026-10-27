@@ -3,7 +3,7 @@ NotiValores Processor - Motor de simulación para consulta y notificación de Va
 """
 
 import asyncio
-import random
+import hashlib
 import re
 from datetime import datetime, timedelta
 from typing import List, Dict, Any, AsyncGenerator
@@ -57,6 +57,28 @@ CANALES_NOTIFICACION = {
 }
 
 
+class _Azar:
+    """Generador determinista para los datos de demostración: la misma semilla da los mismos valores."""
+
+    def __init__(self, semilla):
+        self._semilla = str(semilla)
+        self._n = 0
+
+    def _siguiente(self) -> int:
+        digest = hashlib.sha256(f"{self._semilla}:{self._n}".encode()).digest()
+        self._n += 1
+        return int.from_bytes(digest[:8], "big")
+
+    def random(self) -> float:
+        return self._siguiente() / 2**64
+
+    def randint(self, a: int, b: int) -> int:
+        return a + self._siguiente() % (b - a + 1)
+
+    def choice(self, opciones):
+        return opciones[self._siguiente() % len(opciones)]
+
+
 class NotiValoresProcessor:
     def __init__(self):
         pass
@@ -72,20 +94,20 @@ class NotiValoresProcessor:
 
     def _generar_valor_aleatorio(self, ruc: str, index: int) -> Dict[str, Any]:
         """Genera un valor SUNAT simulado detallado para un RUC."""
-        random.seed(int(ruc) + index)  # NOSONAR (datos demo)
-        tipo = random.choice(TIPOS_VALOR)  # NOSONAR (datos demo)
-        monto_base = random.randint(850, 125000)  # NOSONAR (datos demo)
-        periodo_mes = random.randint(1, 12)  # NOSONAR (datos demo)
-        periodo_anio = random.randint(2023, 2025)  # NOSONAR (datos demo)
+        azar = _Azar(int(ruc) + index)
+        tipo = azar.choice(TIPOS_VALOR)
+        monto_base = azar.randint(850, 125000)
+        periodo_mes = azar.randint(1, 12)
+        periodo_anio = azar.randint(2023, 2025)
         periodo_str = f"{periodo_anio}-{periodo_mes:02d}"
 
-        fecha_emision = datetime.now() - timedelta(days=random.randint(5, 180))  # NOSONAR (datos demo)
-        num_valor = f"0{random.randint(10, 99)}-003-{random.randint(1000000, 9999999)}"  # NOSONAR (datos demo)
+        fecha_emision = datetime.now() - timedelta(days=azar.randint(5, 180))
+        num_valor = f"0{azar.randint(10, 99)}-003-{azar.randint(1000000, 9999999)}"
 
         razon = RAZONES_SOCIALES_DEMO.get(ruc, f"CONTRIBUYENTE RUC N° {ruc} S.A.C.")
 
         estados = ["PENDIENTE", "NOTIFICADO", "EN COBRANZA COACTIVA", "IMPUGNADO"]
-        estado = random.choice(estados)  # NOSONAR (datos demo)
+        estado = azar.choice(estados)
 
         return {
             "id": f"VAL-{ruc}-{index + 1}",
@@ -99,7 +121,7 @@ class NotiValoresProcessor:
             _SEVERIDAD: tipo[_SEVERIDAD],
             "num_documento": num_valor,
             "periodo": periodo_str,
-            "tributo": random.choice(TRIBUTOS),  # NOSONAR (datos demo)
+            "tributo": azar.choice(TRIBUTOS),
             "monto_deuda": float(monto_base),
             "fecha_emision": fecha_emision.strftime("%Y-%m-%d"),
             "fecha_notificacion": (fecha_emision + timedelta(days=2)).strftime("%Y-%m-%d %H:%M"),
@@ -134,11 +156,11 @@ class NotiValoresProcessor:
         await asyncio.sleep(0.25)
 
         # Determinar si tiene valores (85% de probabilidad en simulación)
-        random.seed(int(ruc))  # NOSONAR (datos demo)
-        tiene_valores = random.random() < 0.85  # NOSONAR (datos demo)
+        azar = _Azar(int(ruc))
+        tiene_valores = azar.random() < 0.85
 
         if tiene_valores:
-            num_valores = random.randint(1, 3)  # NOSONAR (datos demo)
+            num_valores = azar.randint(1, 3)
             acumulado["rucs_con_valores"] += 1
             valores_ruc = []
             for v_idx in range(num_valores):

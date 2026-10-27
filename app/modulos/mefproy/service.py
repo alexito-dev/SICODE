@@ -167,9 +167,10 @@ def _parsear_filas(raw_rows, minimo_celdas: int, convertir) -> list:
 
 class MEFProyService:
     def __init__(self):
-        self.ssl_ctx = ssl.create_default_context()
-        self.ssl_ctx.check_hostname = False
-        self.ssl_ctx.verify_mode = ssl.CERT_NONE
+        # Verificación de certificado activa (por defecto en PROTOCOL_TLS_CLIENT); si falla, se usan curl/PowerShell
+        self.ssl_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        self.ssl_ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        self.ssl_ctx.load_default_certs()
 
     def _get_headers(self, id_ue: str = "818", periodo: str = "2026") -> Dict[str, str]:
         return {

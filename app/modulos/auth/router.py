@@ -69,7 +69,7 @@ async def login_submit(
 
     # 2. Configuración de Sesión (Cookie)
     max_age = 60 * 60 * 24 * 30 if remember else None
-    expires = datetime.now(timezone.utc) + timedelta(days=30) if remember else None
+    expires = datetime.datetime.now(timezone.utc) + timedelta(days=30) if remember else None
 
     # Redireccionar al Dashboard o módulo principal
     redirect_url = "/"  # Ir al inicio
@@ -80,6 +80,7 @@ async def login_submit(
         key="access_token",
         value=f"user:{username}",  # Token simple "user:admin"
         httponly=True,
+        secure=request.url.scheme == "https",
         path="/",
         max_age=max_age,
         expires=expires,

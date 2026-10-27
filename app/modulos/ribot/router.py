@@ -7,6 +7,7 @@ import zipfile
 import json
 from decimal import Decimal
 from typing import List
+from app.core.archivos import guardar_upload
 from fastapi import APIRouter, Request, Depends, UploadFile, File, Form
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, FileResponse
@@ -987,8 +988,7 @@ async def upload_model(files: List[UploadFile] = File(...)):
             continue
         nombre_limpio = sanitizar_nombre_archivo(os.path.splitext(file.filename)[0]) + _DOCX
         dest_path = os.path.join(plantillas_dir, nombre_limpio)
-        with open(dest_path, "wb") as f:
-            shutil.copyfileobj(file.file, f)
+        await run_in_threadpool(guardar_upload, dest_path, file.file)
         subidos.append(nombre_limpio)
 
     if not subidos:
@@ -1138,8 +1138,7 @@ async def process_upload(
         safe_pdf_name = sanitizar_nombre_archivo(os.path.basename(file.filename)) + ".pdf"
         pdf_path = os.path.join(input_path, safe_pdf_name)
 
-        with open(pdf_path, "wb") as f:
-            shutil.copyfileobj(file.file, f)
+        await run_in_threadpool(guardar_upload, pdf_path, file.file)
 
         # Extracción y Redacción
         d, nombre_word = await _extraer_y_nombrar(pdf_path, file.filename, lote, usados)
