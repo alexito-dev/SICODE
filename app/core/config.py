@@ -8,10 +8,9 @@ _FROZEN = "frozen"
 
 # --- Carpeta raíz de datos persistentes con fallback seguro ---
 # Todo lo que genera SICODE se guarda aquí (no junto al .exe):
-#   D:\SICODE\DB     -> base de datos y configuración
-#   D:\SICODE\APPS   -> recursos por módulo (plantillas, firmas, caché del boletín)
-#   D:\SICODE\DATA   -> archivos de trabajo generados por los módulos
-#   D:\SICODE\LOGS   -> registros de errores
+#   D:\SICODE\DB      -> base de datos y configuración del sistema
+#   D:\SICODE\MODULOS -> una carpeta por módulo (plantillas, firmas, archivos, caché)
+#   D:\SICODE\LOGS    -> registros de errores y actividad
 def _resolve_sicode_root() -> str:
     forzada = os.environ.get("SICODE_ROOT")  # permite aislar los datos (por ejemplo, en pruebas)
     if forzada:
@@ -48,7 +47,13 @@ def sicode_dir(*parts: str) -> str:
     return path
 
 
+def modulo_dir(nombre: str, *parts: str) -> str:
+    """Retorna (y crea si no existe) la carpeta de un módulo dentro de SICODE_ROOT/MODULOS."""
+    return sicode_dir("MODULOS", nombre.upper(), *parts)
+
+
 DB_DIR = sicode_dir("DB")
+LOGS_DIR = sicode_dir("LOGS")
 
 
 class Settings(BaseSettings):

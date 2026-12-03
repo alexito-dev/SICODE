@@ -252,6 +252,16 @@
                     </div>
 
                     <div class="form-group">
+                        <label>División</label>
+                        <select aria-label="División" name="division" id="division" class="admin-input">
+                            <option value="">Sin división (apoyo)</option>
+                            <option value="control">División de Control de la Deuda</option>
+                            <option value="cobranza">División de Cobranza Coactiva</option>
+                            <option value="ambas">Control de la Deuda y Cobranza Coactiva</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
                         <label>Rol en el Sistema</label>
                         <select aria-label="Role" name="role" id="role" class="admin-input" required>
                             {% for r in roles %}
@@ -302,12 +312,13 @@
                                 <th>Nombre Completo</th>
                                 <th>Usuario</th>
                                 <th>Rol</th>
+                                <th>División</th>
                                 <th>Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for u in users %}
-                            <tr tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="editUser({{ u.id }}, '{{ u.codigo or '' }}', '{{ u.nombre }}', '{{ u.apellido }}', '{{ u.correo }}', '{{ u.username }}', '{{ u.role }}')">
+                            <tr tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="editUser({{ u.id }}, '{{ u.codigo or '' }}', '{{ u.nombre }}', '{{ u.apellido }}', '{{ u.correo }}', '{{ u.username }}', '{{ u.role }}', '{{ u.division or '' }}')">
                                 <td style="font-weight: 700; color: var(--primary-blue);">{{ u.codigo or '-' }}</td>
                                 <td>
                                     <div style="font-weight: 600;">{{ u.nombre }} {{ u.apellido }}</div>
@@ -323,6 +334,7 @@
                                     {% endif %}
                                     <span class="role-badge {{ role_class }}">{{ u.role }}</span>
                                 </td>
+                                <td>{{ {'control': 'Control', 'cobranza': 'Cobranza', 'ambas': 'Control y Cobranza'}.get(u.division, 'Apoyo') }}</td>
                                 <td>
                                     <div class="action-btns">
                                         <form action="/admin/users/{{ u.id }}/delete" method="POST" onsubmit="return confirm('¿Eliminar usuario?')">
@@ -345,7 +357,7 @@
 
 {% block scripts %}
 <script>
-    function editUser(id, codigo, nombre, apellido, correo, username, role) {
+    function editUser(id, codigo, nombre, apellido, correo, username, role, division) {
         document.getElementById('user_id').value = id;
         document.getElementById('codigo').value = codigo;
         document.getElementById('nombre').value = nombre;
@@ -353,7 +365,8 @@
         document.getElementById('correo').value = correo;
         document.getElementById('username').value = username;
         document.getElementById('role').value = role;
-        
+        document.getElementById('division').value = division || '';
+
         document.getElementById('form-title').innerText = "Editar Usuario";
         document.getElementById('form-icon').className = "fa-solid fa-user-pen";
         

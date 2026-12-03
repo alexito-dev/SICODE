@@ -78,12 +78,13 @@ def is_port_in_use(port: int = 8000) -> bool:
 # Asegurar que el directorio raíz está en el path para importar 'app'
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-# --- PRE-CHECK: BASE DE DATOS ---
-# Asegurar que la carpeta de la BD existe antes de importar la app (que intenta conectar)
+# --- PRE-CHECK: BASE DE DATOS Y LOGS ---
+# Asegurar que las carpetas base existen antes de importar la app (que intenta conectar)
 try:
-    db_dir = r"D:\SICODE\DB"
-    if not os.path.exists(db_dir):
-        os.makedirs(db_dir, exist_ok=True)
+    from app.core.config import DB_DIR, LOGS_DIR
+
+    os.makedirs(DB_DIR, exist_ok=True)
+    os.makedirs(LOGS_DIR, exist_ok=True)
 except Exception as e:
     # Si falla (ej: permisos), lo mostramos pero intentamos seguir
     messagebox.showwarning("Advertencia", f"No se pudo crear el directorio de BD: {e}")

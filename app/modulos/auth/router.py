@@ -11,6 +11,8 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.divisiones import normalizar_division
+from app.modulos.auth.sesion import crear_token
 from app.modulos.auth.models import User, PasswordResetToken
 from datetime import timedelta, timezone
 
@@ -78,7 +80,7 @@ async def login_submit(
     # 3. Establecer Cookie Segura
     auth_response.set_cookie(
         key="access_token",
-        value=f"user:{username}",  # Token simple "user:admin"
+        value=crear_token(username),  # cookie firmada: no se puede fabricar a mano
         httponly=True,
         secure=request.url.scheme == "https",
         path="/",
@@ -319,7 +321,7 @@ async def change_password(
 
 def load_roles():
     roles = []
-    for path in [os.path.join(r"D:\SICODE\DB", "roles.json"), os.path.join(os.path.abspath("."), "roles.json")]:
+    for path in [os.path.join(settings.DB_DIR, "roles.json"), os.path.join(os.path.abspath("."), "roles.json")]:
         if os.path.exists(path):
             try:
                 with open(path, "r", encoding="utf-8") as f:
@@ -362,10 +364,12 @@ async def admin_save_user(
     correo: str = Form(...),
     username: str = Form(None),
     role: str = Form(...),
+    division: str = Form(None),
     password: str = Form(None),
     db: Session = Depends(get_db),
 ):
     """Crea o actualiza un usuario."""
+    division = normalizar_division(division)
     if not request.state.user or request.state.user.role not in [_ADMINISTRADOR, _SUPERVISOR]:
         raise HTTPException(status_code=403, detail="No autorizado")
 
@@ -383,6 +387,7 @@ async def admin_save_user(
                 user.apellido = apellido
                 user.correo = correo
                 user.role = role
+                user.division = division
                 user.username = username
                 if password:
                     user.password = password
@@ -409,6 +414,7 @@ async def admin_save_user(
                 apellido=apellido,
                 correo=correo,
                 role=role,
+                division=division,
                 username=username,
                 password=password or "123456",
                 is_active=True,

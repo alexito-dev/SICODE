@@ -18,6 +18,7 @@ class User(Base):
     correo = Column(String)  # Ej: prac-azorrilla@sunat.gob.pe
 
     role = Column(String, default="Usuario")
+    division = Column(String, nullable=True)  # 'control' | 'cobranza' | None (sin asignar)
     is_active = Column(Boolean, default=True)
 
     # Preferencias del usuario

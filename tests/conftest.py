@@ -44,8 +44,8 @@ def app_modulo():
     return main
 
 
-@pytest.fixture(scope="session")
-def client(app_modulo):
+@pytest.fixture()
+def client(app_modulo):  # una sesion nueva por prueba (algunas cierran sesion)
     from fastapi.testclient import TestClient
 
     c = TestClient(app_modulo.app, follow_redirects=False)

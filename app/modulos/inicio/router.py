@@ -4,6 +4,8 @@ from fastapi.templating import Jinja2Templates
 from app.modulos.auth.dependencies import login_required
 from app.core.database import SessionLocal
 from app.modulos.auth.models import User
+from app.core.divisiones import normalizar_division
+from app.modulos.inicio.servicio import orden_personal_usuario
 import json
 
 # Se inicializa el router.
@@ -37,8 +39,24 @@ async def pagina_inicio(request: Request):
     except ValueError:
         order_data = None
 
+    uid = request.state.user.id if hasattr(request.state, "user") and request.state.user else None
+    db = SessionLocal()
+    try:
+        smart_order = orden_personal_usuario(db, uid)
+    except Exception:
+        smart_order = []
+    finally:
+        db.close()
+
     return templates.TemplateResponse(
-        "inicio/index.html", {"request": request, "titulo": "Panel Principal", "app_order_data": order_data}
+        "inicio/index.html",
+        {
+            "request": request,
+            "titulo": "Panel Principal",
+            "app_order_data": order_data,
+            "smart_order_data": smart_order,
+            "current_user_id": uid,
+        },
     )
 
 

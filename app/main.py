@@ -4,7 +4,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.staticfiles import StaticFiles
 from app.core.config import settings
-from app.core.database import engine, Base, SessionLocal
+from app.core.database import engine, Base, SessionLocal, migrar_esquema
 from app.modulos.auth import models as auth_models
 
 # Import routers de los módulos
@@ -33,6 +33,11 @@ from app.modulos.repositorio.router import router as repositorio_router
 from app.modulos.repositorio import models as repo_models  # noqa: F401
 from app.modulos.compromisos.router import router as compromisos_router
 from app.modulos.compromisos import models as compromisos_models  # noqa: F401
+from app.modulos.gradualidad.router import router as gradualidad_router
+from app.modulos.prex.router import router as prex_router
+from app.modulos.inicio import modelos as inicio_modelos  # noqa: F401
+from app.modulos.inicio.servicio import registrar_uso
+from app.modulos.auth.sesion import usuario_de_token
 
 
 app = FastAPI(title="SICODE")
@@ -63,17 +68,11 @@ async def auth_middleware(request: Request, call_next):
     db = None
     try:
         db = SessionLocal()
-        if token and token.startswith("user:"):
-            username = token.split(":")[1]
+        # Solo vale una cookie firmada por el servidor; sin ella, la persona va al login (sin sesion por defecto)
+        username = usuario_de_token(token)
+        if username:
             user = db.query(auth_models.User).filter(auth_models.User.username == username).first()
-            if user:
-                request.state.user = user
-                user_display_name = user.nombre
-
-        # Fallback for local session stability
-        if request.state.user is None:
-            user = db.query(auth_models.User).first()
-            if user:
+            if user and user.is_active:
                 request.state.user = user
                 user_display_name = user.nombre
     except Exception:
@@ -85,7 +84,18 @@ async def auth_middleware(request: Request, call_next):
     # 2. Procesar la petición
     response = await call_next(request)
 
-    # 3. Registrar en la consola (Opcional, no bloquea al usuario)
+    # 3. Registrar el uso del modulo (alimenta "Mas usadas" del inicio); nunca bloquea al usuario
+    try:
+        if request.method == "GET" and response.status_code < 400 and request.state.user:
+            db_uso = SessionLocal()
+            try:
+                registrar_uso(db_uso, request.state.user.id, request.url.path)
+            finally:
+                db_uso.close()
+    except Exception:
+        pass
+
+    # 4. Registrar en la consola (Opcional, no bloquea al usuario)
     try:
         from app.core.monitor import add_log
 
@@ -101,6 +111,11 @@ async def auth_middleware(request: Request, call_next):
 # Configuración Estática y Base de Datos
 app.mount("/static", StaticFiles(directory=settings.static_dir), name="static")
 Base.metadata.create_all(bind=engine)
+migrar_esquema()
+
+from app.core.mantenimiento import ejecutar_mantenimiento
+
+ejecutar_mantenimiento()
 
 # Inclusión de Rutas
 app.include_router(inicio_router)
@@ -126,3 +141,5 @@ app.include_router(mefproy_router)
 app.include_router(csv2excel_router)
 app.include_router(repositorio_router)
 app.include_router(compromisos_router)
+app.include_router(gradualidad_router)
+app.include_router(prex_router)
