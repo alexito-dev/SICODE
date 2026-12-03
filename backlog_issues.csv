@@ -1,0 +1,14 @@
+﻿id,epica,historia,prioridad,puntos,sprint
+HU01,Núcleo,Acceso al sistema mediante autenticación,Must,3,1
+HU02,Hub,Visualización centralizada de los módulos disponibles,Must,3,1
+HU07,Hub,Búsqueda de herramientas dentro del hub,Must,2,1
+HU03,Boletín,Selección de rango de fechas de consulta,Must,2,2
+HU08,Boletín,Descarga masiva de boletines del periodo,Must,5,2
+HU04,Boletín,Búsqueda de término dentro del conjunto de boletines,Must,5,2
+HU05,Boletín,Visualización del documento con coincidencias resaltadas,Must,3,2
+HU09,DocCheck,Verificación masiva de documentos cargados,Should,5,3
+HU10,RIbot,Generación masiva de resoluciones en Word desde Fichas de Valor en PDF,Should,5,4
+HU06,AutoDoc,Generación de oficios y reportes desde plantillas,Should,5,5
+HU11,Compromisos,Registro y consulta de gestión de llamadas,Could,3,6
+HU12,Piloto,Consulta de fraccionamiento y estado de deuda,Could,3,6
+HU13,Hub,Personalización del orden de las aplicaciones,Could,2,6
