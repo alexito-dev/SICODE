@@ -1,6 +1,6 @@
 # SICODE — Sistema Integrado de Control de Deuda y Cobranza Coactiva
 
-[![Pruebas](https://github.com/AleZorrillaDev/SICODE/actions/workflows/pruebas.yml/badge.svg)](https://github.com/AleZorrillaDev/SICODE/actions/workflows/pruebas.yml)
+[![Pruebas](https://github.com/alexito-dev/SICODE/actions/workflows/pruebas.yml/badge.svg)](https://github.com/alexito-dev/SICODE/actions/workflows/pruebas.yml)
 ![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688)
 ![Metodología](https://img.shields.io/badge/Metodolog%C3%ADa-Scrum-1F3864)

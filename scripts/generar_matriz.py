@@ -20,7 +20,7 @@ JUNIT, COV = sys.argv[1:3]
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 XLSX = os.path.join(REPO, "docs", "Matriz_Registro_Control_de_Versiones.xlsx")  # es su propia plantilla de estilos
 MD = os.path.join(REPO, "docs", "MATRIZ_CONTROL_VERSIONES.md")
-URL = "https://github.com/AleZorrillaDev/SICODE"
+URL = "https://github.com/alexito-dev/SICODE"
 BOT = "chore(matriz)"  # commits automaticos de la matriz: no cuentan en el historial
 
 
