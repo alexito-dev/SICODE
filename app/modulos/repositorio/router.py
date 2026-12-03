@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import or_, desc, asc
 
-from app.core.config import settings, sicode_dir
+from app.core.config import settings, modulo_dir
 from app.core.database import SessionLocal
 from app.modulos.auth.dependencies import login_required
 from app.modulos.repositorio.models import RepoArchivo
@@ -33,7 +33,14 @@ templates_base = settings.get_template_path("app/modulos/inicio/templates")
 templates = Jinja2Templates(directory=[templates_dir, templates_base])
 
 # Directorio persistente de almacenamiento de archivos
-REPO_DIR = sicode_dir("REPOSITORIO")
+REPO_DIR = modulo_dir("REPOSITORIO", "ARCHIVOS")
+
+
+def _resolve_repo_path(archivo: RepoArchivo) -> str:
+    """Resuelve la ruta física del archivo, con fallback a REPO_DIR/filename_storage."""
+    if archivo.file_path and os.path.exists(archivo.file_path):
+        return archivo.file_path
+    return os.path.join(REPO_DIR, archivo.filename_storage)
 
 
 def format_file_size(size_in_bytes: int) -> str:
@@ -255,7 +262,8 @@ async def descargar_archivo(file_id: int):
         if not archivo:
             raise HTTPException(status_code=404, detail="El archivo solicitado no existe o fue retirado.")
 
-        if not os.path.exists(archivo.file_path):
+        file_path = _resolve_repo_path(archivo)
+        if not os.path.exists(file_path):
             raise HTTPException(status_code=404, detail="El archivo físico no fue encontrado en el disco.")
 
         # Incrementar contador de descargas
@@ -269,7 +277,7 @@ async def descargar_archivo(file_id: int):
         headers = {"Content-Disposition": f"attachment; filename*=UTF-8''{encoded_filename}"}
 
         return FileResponse(
-            path=archivo.file_path, filename=safe_filename, media_type="application/octet-stream", headers=headers
+            path=file_path, filename=safe_filename, media_type="application/octet-stream", headers=headers
         )
     finally:
         db.close()
@@ -284,7 +292,8 @@ async def previsualizar_archivo(file_id: int):
     try:
         archivo = db.query(RepoArchivo).filter(RepoArchivo.id == file_id, RepoArchivo.is_active).first()
 
-        if not archivo or not os.path.exists(archivo.file_path):
+        file_path = _resolve_repo_path(archivo) if archivo else ""
+        if not archivo or not os.path.exists(file_path):
             raise HTTPException(status_code=404, detail="Archivo no encontrado.")
 
         ext = (archivo.extension or "").lower()
@@ -301,7 +310,7 @@ async def previsualizar_archivo(file_id: int):
         }
 
         content_type = media_types.get(ext, "application/octet-stream")
-        return FileResponse(path=archivo.file_path, media_type=content_type)
+        return FileResponse(path=file_path, media_type=content_type)
     finally:
         db.close()
 
@@ -331,8 +340,9 @@ async def eliminar_archivo(file_id: int, request: Request):
 
         # Eliminar archivo físico de disco de forma segura
         try:
-            if os.path.exists(archivo.file_path):
-                os.remove(archivo.file_path)
+            file_path = _resolve_repo_path(archivo)
+            if os.path.exists(file_path):
+                os.remove(file_path)
         except Exception:
             # Continuar incluso si el archivo no estaba físicamente
             pass

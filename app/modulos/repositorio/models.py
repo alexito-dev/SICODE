@@ -50,5 +50,6 @@ class RepoArchivo(Base):
             "uploader_username": self.uploader_username or "",
             "downloads_count": self.downloads_count or 0,
             "created_at": self.created_at.strftime("%d/%m/%Y %H:%M") if self.created_at else "",
+            "created_ts": int(self.created_at.timestamp()) if self.created_at else 0,
             "is_active": self.is_active,
         }
