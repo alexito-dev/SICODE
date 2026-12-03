@@ -2,6 +2,7 @@
 name: Error
 about: Reportar un fallo del sistema
 labels: bug
+projects: ["alexito-dev/1"]
 ---
 
 **Módulo:**

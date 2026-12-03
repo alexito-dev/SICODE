@@ -70,6 +70,7 @@ Ver [`docs/SCRUM.md`](docs/SCRUM.md) y [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Documentación
 
+- [Tablero Scrum (GitHub Projects)](https://github.com/users/alexito-dev/projects/1): historias, sprints y pendientes; se actualiza solo.
 - [`docs/SCRUM.md`](docs/SCRUM.md): backlog, sprints y definición de terminado.
 - [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md): capas y estructura del código.
 - [`docs/METODOLOGIA_IA.md`](docs/METODOLOGIA_IA.md): componente de IA y su metodología.

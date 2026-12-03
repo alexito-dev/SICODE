@@ -4,7 +4,16 @@
 - **Product Owner / Scrum Master / Developer:** el investigador (proyecto individual de tesis).
 - **Stakeholders:** responsables y colaboradores de la División de Control de Deuda y Cobranza Coactiva.
 - **Artefactos:** product backlog (Issues), sprint backlog (Milestones), incremento (módulos entregados) y
-  tablero (GitHub Projects).
+  tablero (GitHub Projects): [https://github.com/users/alexito-dev/projects/1](https://github.com/users/alexito-dev/projects/1).
+
+### Tablero automático
+| Evento | Qué pasa en el tablero |
+|---|---|
+| Se crea un Issue con la plantilla | Entra al tablero en **Todo** |
+| Se enlaza un pull request al Issue | La tarea queda vinculada a su cambio |
+| Se cierra el Issue (o un commit con `Closes #n` llega a `main`) | Pasa a **Done** |
+| Se hace merge del pull request | Su tarea pasa a **Done** |
+| Se mueve una tarea a **Done** | Su Issue se cierra solo |
 
 ## Product backlog
 Priorización **MoSCoW**. Las historias están también en [`../backlog_issues.csv`](../backlog_issues.csv) y como Issues.
