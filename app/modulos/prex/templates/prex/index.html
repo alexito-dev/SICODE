@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}PREX - Análisis de Prescripción{% endblock %}
+
+{% block module_title %}
+<div class="module-header-title">
+    <span class="module-name">PREX</span>
+    <span class="separator">|</span>
+    <span class="module-desc">Análisis de Prescripción — Ficha del Valor</span>
+</div>
+{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="/static/prex/prex.css">
+{% endblock %}
+
+{% block content %}
+<div id="root"></div>
+<script type="module" src="/static/prex/prex.js"></script>
+{% endblock %}
