@@ -19,7 +19,7 @@ from fastapi import Depends
 
 router = APIRouter(prefix="/bpsearch", tags=["bpsearch"], dependencies=[Depends(login_required)])
 
-from app.core.config import settings, sicode_dir
+from app.core.config import settings, modulo_dir
 
 # Textos repetidos
 _BUSQUEDA = "busqueda"
@@ -53,7 +53,7 @@ class FolderRequest(BaseModel):
 
 
 # Define the central directory for BPSearch documents
-BPSEARCH_BASE_DIR = sicode_dir("DATA", "BPSEARCH", "DOCS")
+BPSEARCH_BASE_DIR = modulo_dir("BPSEARCH", "ARCHIVOS")
 
 
 @router.get("/")

@@ -19,9 +19,11 @@ _FIRMANTE_2 = "firmante"
 _STATUS = "status"
 _VALID = "valid"
 
+from app.core.config import modulo_dir
+
 # Configurables con las variables de entorno SICODE_POPPLER_PATH y SICODE_FIRMAS_DIR
 POPPLER_PATH = os.environ.get("SICODE_POPPLER_PATH", r"C:\poppler\Library\bin")
-DEFAULT_SIGNATURES_DIR = os.environ.get("SICODE_FIRMAS_DIR", r"D:\FIRMAS_AUXILIARES_COACTIVOS")
+DEFAULT_SIGNATURES_DIR = os.environ.get("SICODE_FIRMAS_DIR") or modulo_dir("SIGNA", "FIRMAS")
 
 
 def quitar_tildes(texto: str) -> str:

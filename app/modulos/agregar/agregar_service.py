@@ -30,25 +30,27 @@ HEADERS = [
 
 # xlwings es opcional (solo disponible en Windows con Excel abierto)
 try:
-    import xlwings as xw
+    import xlwings as xw  # type: ignore[import-not-found]
 
     HAS_XLWINGS = True
 except ImportError:
+    xw = None
     HAS_XLWINGS = False
 
 # ── Persistencia de la ruta activa ────────────────────────────────────────────
-# Se guarda en D:\SICODE\DB para sobrevivir reinicios y no depender del bundle.
-from app.core.config import DB_DIR as _DB_DIR
+# La configuración va en DB y los Excel de trabajo en MODULOS\AGREGAR.
+from app.core.config import DB_DIR as _DB_DIR, modulo_dir as _modulo_dir
 
 # Textos repetidos
 _EXCEL_PATH = "excel_path"
 
 _CONFIG_FILE = os.path.join(_DB_DIR, "agregar_config.json")
+AGREGAR_DIR = _modulo_dir("AGREGAR", "ARCHIVOS")
 
 
 def _default_excel_path() -> str:
     """Ruta por defecto si no hay configuración guardada."""
-    return os.path.join(_DB_DIR, "FORMULARIO194_MESADEPARTES.xlsx")
+    return os.path.join(AGREGAR_DIR, "FORMULARIO194_MESADEPARTES.xlsx")
 
 
 def get_active_excel_path() -> str:

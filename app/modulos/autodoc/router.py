@@ -23,7 +23,7 @@ async def autodoc_home(request: Request):
 # Aquí le decimos a FastAPI dónde buscar los archivos .html.
 # MUY IMPORTANTE: Incluimos carpetas compartidas ('inicio/templates' y 'app/templates')
 # porque nuestro index.html usa {% extends "base.html" %}, y ese archivo base vive ahí.
-from app.core.config import settings
+from app.core.config import settings, modulo_dir
 
 templates_dir = settings.get_template_path("app/modulos/autodoc/templates")
 templates_base = settings.get_template_path("app/modulos/inicio/templates")
@@ -83,11 +83,12 @@ def prepare_context_for_doc(doc, row: Dict[str, Any]) -> Dict[str, Any]:
     ctx["fechaActual"] = f"{h.day:02d} de {meses[h.month - 1]} de {h.year}"
     firma_nombre = ctx.get("firma", "")
     if firma_nombre:
+        firmas_dir = modulo_dir("AUTODOC", "FIRMAS")
         # Busca el nombre del archivo PNG correspondiente al campo firma
-        firma_path = os.path.join("D:\\", _SICODE, "APPS", _AUTODOC, "FIRMAS", f"{firma_nombre}.png".upper())
+        firma_path = os.path.join(firmas_dir, f"{firma_nombre}.png".upper())
         # En caso de no ser mayúscula el archivo, verificamos también normal
         if not os.path.exists(firma_path):
-            firma_path = os.path.join("D:\\", _SICODE, "APPS", _AUTODOC, "FIRMAS", f"{firma_nombre}.png")
+            firma_path = os.path.join(firmas_dir, f"{firma_nombre}.png")
 
         if os.path.exists(firma_path):
             # Carga la imagen al documento Word con el tamaño especificado
@@ -116,11 +117,12 @@ async def generate_documents(rows: List[Dict[str, Any]]):
             # Priorizar el subtipo para el nombre del archivo (ej: PAGO CON ERROR ATENDIDO.docx)
             nombre_base = subtipo_plantilla or tipo_plantilla
             template_name = f"{nombre_base}.docx" if nombre_base else _PLANTILLA_BASE_DOCX
-            template_path = os.path.join("D:\\", _SICODE, "APPS", _AUTODOC, _PLANTILLAS, template_name)
+            plantillas_dir = modulo_dir(_AUTODOC, _PLANTILLAS)
+            template_path = os.path.join(plantillas_dir, template_name)
 
             if not os.path.exists(template_path):
                 # Fallback a Plantilla_Base si no existe
-                template_path = os.path.join("D:\\", _SICODE, "APPS", _AUTODOC, _PLANTILLAS, _PLANTILLA_BASE_DOCX)
+                template_path = os.path.join(plantillas_dir, _PLANTILLA_BASE_DOCX)
             if not os.path.exists(template_path):
                 continue
 
@@ -162,15 +164,16 @@ async def preview_document(row: Dict[str, Any]):
     # Priorizar el subtipo para el nombre del archivo
     nombre_base = subtipo_plantilla or tipo_plantilla
     template_name = f"{nombre_base}.docx" if nombre_base else _PLANTILLA_BASE_DOCX
-    template_path = os.path.join("D:\\", _SICODE, "APPS", _AUTODOC, _PLANTILLAS, template_name)
+    plantillas_dir = modulo_dir(_AUTODOC, _PLANTILLAS)
+    template_path = os.path.join(plantillas_dir, template_name)
 
     if not os.path.exists(template_path):
-        template_path = os.path.join("D:\\", _SICODE, "APPS", _AUTODOC, _PLANTILLAS, _PLANTILLA_BASE_DOCX)
+        template_path = os.path.join(plantillas_dir, _PLANTILLA_BASE_DOCX)
 
     if not os.path.exists(template_path):
         return JSONResponse(
             status_code=404,
-            content={_MESSAGE: f"Plantilla no encontrada: {template_name} en D:\\SICODE\\APPS\\AUTODOC\\PLANTILLAS"},
+            content={_MESSAGE: f"Plantilla no encontrada: {template_name} en {plantillas_dir}"},
         )
 
     doc = DocxTemplate(template_path)

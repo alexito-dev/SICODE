@@ -19,6 +19,7 @@ PAGINAS = [
     "/notivalores/",
     "/odi/",
     "/piloto/",
+    "/prex/",
     "/repositorio/",
     "/ribot/",
     "/scadbot/",

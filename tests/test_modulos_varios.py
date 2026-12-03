@@ -179,3 +179,35 @@ def test_inicio_entrega_el_orden_guardado(client):
     assert "odi" in pagina
     assert client.delete("/api/app-order").status_code == 200
     assert 'type="application/json">null<' in client.get("/").text
+
+
+def test_inicio_orden_personal_y_categorias(client):
+    import datetime
+    from app.core.database import SessionLocal
+    from app.modulos.inicio import servicio
+    from app.modulos.inicio.modelos import UsoModulo
+
+    db = SessionLocal()
+    try:
+        t0 = datetime.datetime(2026, 1, 1, 10, 0)
+        # Usuario 101: 2 visitas a prex (antigua), 2 visitas a odi (mas reciente), 1 a ribot
+        db.add_all([
+            UsoModulo(user_id=101, modulo="prex", fecha=t0),
+            UsoModulo(user_id=101, modulo="odi", fecha=t0 + datetime.timedelta(hours=2)),
+            UsoModulo(user_id=101, modulo="ribot", fecha=t0 + datetime.timedelta(hours=1)),
+            # Usuario 102 no debe afectar al usuario 101
+            UsoModulo(user_id=102, modulo="boletin", fecha=t0 + datetime.timedelta(hours=5)),
+        ])
+        db.commit()
+        orden_101 = servicio.orden_personal_usuario(db, 101)
+        assert orden_101[:3] == ["odi", "ribot", "prex"]
+        assert servicio.orden_personal_usuario(db, 999) == servicio.ORDEN_PREDETERMINADO
+    finally:
+        db.close()
+
+    pagina = client.get("/").text
+    assert "Más usadas" not in pagina
+    assert "Control de la Deuda" in pagina
+    assert "Cobranza Coactiva" in pagina
+    assert "Uso común" in pagina
+    assert "sort-modes" not in pagina and "drag-toolbar" not in pagina and "Alfabético" not in pagina

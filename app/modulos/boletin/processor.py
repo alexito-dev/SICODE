@@ -9,6 +9,7 @@ try:
 except ImportError:
     fitz = None
 from calendar import monthrange
+from app.core.config import modulo_dir
 
 # Textos repetidos
 _FECHA = "fecha"
@@ -116,8 +117,8 @@ class BoletinProcessor:
     PAGINA_TAM = 20
     MAX_PAGINAS = 20
 
-    def __init__(self, cache_dir=r"D:\SICODE\APPS\BUSCADORBOLETIN\cache"):
-        self.carpeta_cache = cache_dir
+    def __init__(self, cache_dir=None):
+        self.carpeta_cache = cache_dir or modulo_dir("BOLETIN", "CACHE")
         self.meses_nombres = {
             "01": "01-Enero",
             "02": "02-Febrero",

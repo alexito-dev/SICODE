@@ -20,7 +20,7 @@ from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 
 from app.modulos.auth.dependencies import login_required
-from app.core.config import settings, sicode_dir
+from app.core.config import settings, modulo_dir
 from app.modulos.ribot.padron import PadronError, PadronUnavailableError, formato_domicilio, get_padron
 from app.modulos.ribot.resolutivo import adapt_resolutivo
 from app.modulos.ribot.texto_libre import (
@@ -91,20 +91,21 @@ templates_base = settings.get_template_path("app/modulos/inicio/templates")
 templates = Jinja2Templates(directory=[templates_dir, templates_base])
 
 # Directorio temporal de RIbot
-TEMP_DIR = sicode_dir("DATA", "RIBOT", "TEMP")
+TEMP_DIR = modulo_dir("RIBOT", "TEMP")
 
 # Directorio central de documentos locales (Estilo Bpsearch)
-RIBOT_BASE_DIR = sicode_dir("DATA", "RIBOT", "DOCS")
+RIBOT_BASE_DIR = modulo_dir("RIBOT", "ARCHIVOS")
 
 
 # Directorio de Plantillas Word de RIbot
 def obtener_directorio_plantillas() -> str:
-    candidato = r"D:\SICODE\APPS\RIBOT"
-    if os.path.exists(candidato):
+    candidato = modulo_dir("RIBOT", "PLANTILLAS")
+    if any(f.lower().endswith(".docx") and not f.startswith("~$") for f in os.listdir(candidato)):
         return candidato
     local = os.path.join(os.path.dirname(__file__), "plantillas")
-    os.makedirs(local, exist_ok=True)
-    return local
+    if os.path.isdir(local) and any(f.lower().endswith(".docx") for f in os.listdir(local)):
+        return local
+    return candidato
 
 
 RIBOT_PLANTILLAS_DIR = obtener_directorio_plantillas()

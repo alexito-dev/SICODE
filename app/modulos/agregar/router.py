@@ -6,9 +6,10 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, field_validator
 import os
 
-from app.core.config import settings, DB_DIR
+from app.core.config import settings
 from app.modulos.auth.dependencies import login_required
 from app.modulos.agregar.agregar_service import (
+    AGREGAR_DIR,
     ensure_excel,
     write_record,
     get_status,
@@ -115,8 +116,8 @@ async def upload_excel(file: UploadFile = File(...)):
             status_code=400, content={_SUCCESS: False, _ERROR: "Solo se admiten archivos .xlsx o .xls"}
         )
 
-    # Guardar en D:\SICODE\DB con el nombre original
-    dest_path = os.path.join(DB_DIR, os.path.basename(file.filename))
+    # Guardar en MODULOS\AGREGAR con el nombre original
+    dest_path = os.path.join(AGREGAR_DIR, os.path.basename(file.filename))
 
     content = await file.read()
     await run_in_threadpool(guardar_bytes, dest_path, content)
@@ -137,7 +138,7 @@ async def new_excel(filename: str = Form("FORMULARIO194_MESADEPARTES.xlsx")):
     filename = filename.strip()
     if not filename.lower().endswith(_XLSX):
         filename += _XLSX
-    dest_path = os.path.join(DB_DIR, os.path.basename(filename))
+    dest_path = os.path.join(AGREGAR_DIR, os.path.basename(filename))
     ensure_excel(dest_path)  # solo crea si no existe
     # Si ya existía, lo sobreescribimos
     import openpyxl

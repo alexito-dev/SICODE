@@ -125,6 +125,7 @@ body {
   gap: 12px;
   padding-left: 20px;
   border-left: 1px solid var(--border-color);
+  position: relative; /* ancla del menu desplegable: queda bajo el avatar en cualquier ancho de pantalla */
 }
 
 .user-details {
@@ -168,8 +169,8 @@ body {
 /* Dropdown Menu */
 .dropdown-menu {
   position: absolute;
-  top: 60px;
-  right: 20px;
+  top: calc(100% + 14px);
+  right: 0;
   background: white;
   width: 180px;
   border-radius: 12px;

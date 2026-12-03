@@ -2,6 +2,14 @@
 
 {% block title %}Agregar | SUNAT Registro Inteligente{% endblock %}
 
+{% block module_title %}
+<div class="module-header-title">
+    <span class="module-name">Agregar</span>
+    <span class="separator">|</span>
+    <span class="module-desc">Registro Inteligente</span>
+</div>
+{% endblock %}
+
 {% block head_extra %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,24 +27,13 @@
 
 <div class="ag-container">
 
-    <!-- HEADER -->
-    <header class="ag-glass-header">
-        <div class="ag-header-content">
-            <div class="ag-brand">
-                <div class="ag-logo-box">
-                    <i class="ph ph-buildings"></i>
-                </div>
-                <div class="ag-brand-text">
-                    <h1>SUNAT</h1>
-                    <p>Plataforma de Registro</p>
-                </div>
-            </div>
-            <div id="ag-connection-status" class="ag-status-pill">
-                <div class="ag-pulse-dot"></div>
-                <span id="ag-status-text">Verificando conexión...</span>
-            </div>
+    <!-- Estado de conexión Excel -->
+    <div style="display: flex; justify-content: flex-end; margin-bottom: 12px;">
+        <div id="ag-connection-status" class="ag-status-pill">
+            <div class="ag-pulse-dot"></div>
+            <span id="ag-status-text">Verificando conexión...</span>
         </div>
-    </header>
+    </div>
 
     <!-- ══ PANEL EXCEL ACTIVO ══════════════════════════════════════════════ -->
     <div class="ag-excel-panel" id="ag-excel-panel">

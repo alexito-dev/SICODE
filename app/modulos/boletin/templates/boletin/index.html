@@ -860,9 +860,7 @@
                         <option value="10">Noviembre</option><option value="11">Diciembre</option>
                     </select>
                     <select aria-label="Select year" id="select-year">
-                        <option value="2023">2023</option><option value="2024">2024</option>
-                        <option value="2025">2025</option><option value="2026">2026</option>
-                        <option value="2027">2027</option>
+                        {% for y in range(2008, 2028) %}<option value="{{ y }}">{{ y }}</option>{% endfor %}
                     </select>
                 </div>
                 <div class="calendar-nav">
