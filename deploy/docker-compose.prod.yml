@@ -1,0 +1,63 @@
+# SICODE en el VPS (https://sicodec.arno.services). Las claves NO estan aqui: viven en /root/sicode/.env (solo en el servidor).
+# Traefik (el proxy de Coolify) pone el HTTPS; aqui solo se le dice por que direccion llega el servicio.
+name: sicode
+
+services:
+  # Nombre propio a proposito: en la red de Coolify ya existen servicios llamados «postgres».
+  sicodedb:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_DB: sicode
+      POSTGRES_USER: sicode
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [internal]  # sin puerto publicado: solo lo ve la app
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sicode -d sicode"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  app:
+    image: sicode-app:latest
+    container_name: sicode_app
+    restart: always
+    depends_on:
+      sicodedb:
+        condition: service_healthy
+    networks: [internal, coolify]
+    environment:
+      DATABASE_URL: postgresql+psycopg2://sicode:${POSTGRES_PASSWORD}@sicodedb:5432/sicode
+      SICODE_SECRET: ${SICODE_SECRET:?falta SICODE_SECRET en .env}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    volumes:
+      - sicode_data:/data   # archivos de trabajo, repositorio, cache del boletin
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/login', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=coolify
+      - traefik.http.routers.sicode.rule=Host(`${PUBLIC_HOST}`)
+      - traefik.http.routers.sicode.entrypoints=https
+      - traefik.http.routers.sicode.tls=true
+      - traefik.http.routers.sicode.tls.certresolver=letsencrypt
+      - traefik.http.services.sicode.loadbalancer.server.port=8000
+      - traefik.http.routers.sicode-http.rule=Host(`${PUBLIC_HOST}`)
+      - traefik.http.routers.sicode-http.entrypoints=http
+      - traefik.http.routers.sicode-http.middlewares=sicode-redirect
+      - traefik.http.middlewares.sicode-redirect.redirectscheme.scheme=https
+
+volumes:
+  postgres_data:
+  sicode_data:
+
+networks:
+  internal:
+  coolify:
+    external: true

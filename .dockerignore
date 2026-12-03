@@ -1,0 +1,8 @@
+*
+!app
+!deploy/requirements-server.txt
+!deploy/migrar_sqlite_a_postgres.py
+**/__pycache__
+**/*.pyc
+app/db
+app/data
