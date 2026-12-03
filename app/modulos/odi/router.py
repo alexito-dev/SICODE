@@ -9,9 +9,17 @@ from fastapi import APIRouter, Request, Depends, UploadFile, File
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import JSONResponse, Response
 from app.modulos.auth.dependencies import login_required
-from app.core.config import settings, DB_DIR
+from app.core.config import settings, modulo_dir, LOGS_DIR
 from app.modulos.odi.odi_service import analyze_excel
 from app.modulos.odi.odi_export import generate_excel_export, generate_pdf_export
+from app.modulos.odi.odi_store import (
+    delete_odi_file,
+    find_replaced_file,
+    get_odi_file,
+    list_odi_summary,
+    save_odi_file,
+    search_odi_queries,
+)
 import contextlib
 
 # Textos repetidos
@@ -47,23 +55,15 @@ ALLOWED_UPLOAD_ROLES = [_COLABORADOR, "Colaborador Plus", "Administrador", "Supe
 
 
 def get_odi_data_filepath():
-    db_dir = getattr(settings, _DB_DIR, None) or DB_DIR
-    os.makedirs(db_dir, exist_ok=True)
-    return os.path.join(db_dir, "odi_data.json")
+    return os.path.join(modulo_dir("ODI"), "odi_data.json")
 
 
 def get_odi_storage_dir():
-    db_dir = getattr(settings, _DB_DIR, None) or DB_DIR
-    storage_dir = os.path.join(db_dir, "odi_files")
-    os.makedirs(storage_dir, exist_ok=True)
-    return storage_dir
+    return modulo_dir("ODI", "ARCHIVOS")
 
 
 def get_odi_backup_dir():
-    db_dir = getattr(settings, _DB_DIR, None) or DB_DIR
-    backup_dir = os.path.join(db_dir, "odi_backup")
-    os.makedirs(backup_dir, exist_ok=True)
-    return backup_dir
+    return modulo_dir("ODI", "RESPALDOS")
 
 
 def write_odi_log(action: str, user, file_info: dict, extra: str = ""):
@@ -77,7 +77,7 @@ def write_odi_log(action: str, user, file_info: dict, extra: str = ""):
             f"autor={file_info.get('uploaded_by')} (id={file_info.get('uploader_id')})"
             f"{' | ' + extra if extra else ''}\n"
         )
-        with open(os.path.join(get_odi_backup_dir(), "odi_log.txt"), "a", encoding=_UTF_8) as lf:
+        with open(os.path.join(LOGS_DIR, "odi_log.txt"), "a", encoding=_UTF_8) as lf:
             lf.write(line)
     except Exception as e:
         print(f"Error escribiendo log ODI: {e}")
@@ -316,16 +316,15 @@ async def odi_home(request: Request):
 @router.get("/api/data")
 async def get_stored_data(request: Request):
     user = getattr(request.state, "user", None)
-    data = load_odi_data()
-    return build_unified_payload(data, current_user=user)
+    return await run_in_threadpool(list_odi_summary, user)
 
 
 @router.post("/api/search")
 async def search_keys(request: Request):
     body = await request.json()
     queries = [str(q) for q in (body.get("queries") or [])][:5000]
-    index = get_ruc_index(load_odi_data())
-    return {"results": {q: search_index(index, q) for q in queries}}
+    results = await run_in_threadpool(search_odi_queries, queries)
+    return {"results": results}
 
 
 def _uploader_info(user):
@@ -378,10 +377,9 @@ def _store_payload(existing_files: list, payload: dict, storage_dir: str, raw_fi
 @router.post("/api/upload")
 async def upload_excel_files(request: Request, files: list[UploadFile] = File(...)):
     user = getattr(request.state, "user", None)
-    data = load_odi_data()
-    existing_files = data.get(_FILES, [])
     now_str = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
     uploader_name, uploader_id, uploader_role = _uploader_info(user)
+    storage_dir = get_odi_storage_dir()
 
     processed_count = 0
     errors = []
@@ -393,15 +391,12 @@ async def upload_excel_files(request: Request, files: list[UploadFile] = File(..
 
         try:
             content = await file.read()
-            result = analyze_excel(content)
+            result = await run_in_threadpool(analyze_excel, content)
         except Exception as e:
             errors.append(f"{file.filename}: Error al leer archivo ({e})")
             continue
 
         file_id = f"db_{int(datetime.now().timestamp() * 1000)}_{uploader_id or 0}_{i}"
-
-        # Guardar archivo binario para descargas
-        storage_dir = get_odi_storage_dir()
         raw_filepath = os.path.join(storage_dir, f"{file_id}.xlsx")
         _save_raw_file(raw_filepath, file_id, content)
 
@@ -418,17 +413,16 @@ async def upload_excel_files(request: Request, files: list[UploadFile] = File(..
             _TOTAL_RUCS: result.get(_TOTAL_RUCS, 0),
         }
 
-        replaced = _store_payload(existing_files, file_payload, storage_dir, raw_filepath, user)
-        write_odi_log("REEMPLAZADO" if replaced else "SUBIDO", user, file_payload)
+        replaced_file = await run_in_threadpool(find_replaced_file, uploader_id, file.filename)
+        if replaced_file:
+            _discard_replaced_file(replaced_file, storage_dir, raw_filepath, user)
+            await run_in_threadpool(delete_odi_file, replaced_file["id"])
+
+        await run_in_threadpool(save_odi_file, file_payload)
+        write_odi_log("REEMPLAZADO" if replaced_file else "SUBIDO", user, file_payload)
         processed_count += 1
 
-    data[_FILES] = existing_files
-    try:
-        save_odi_data(data)
-    except Exception as e:
-        print(f"Error al guardar repositorio ODI: {e}")
-
-    payload = build_unified_payload(data, current_user=user)
+    payload = await run_in_threadpool(list_odi_summary, user)
     payload["processed_count"] = processed_count
     if errors:
         payload["warning"] = " | ".join(errors)
@@ -438,37 +432,27 @@ async def upload_excel_files(request: Request, files: list[UploadFile] = File(..
 @router.delete("/api/files/{file_id}")
 async def delete_excel_file(request: Request, file_id: str):
     user = getattr(request.state, "user", None)
-    data = load_odi_data()
-    original_files = data.get(_FILES, [])
-    target_file = next((f for f in original_files if f.get("id") == file_id), None)
+    target_file = await run_in_threadpool(get_odi_file, file_id, True)
 
     if not target_file:
         return JSONResponse(status_code=404, content={"success": False, _ERROR: "Base de datos no encontrada."})
-
-    updated_files = [f for f in original_files if f.get("id") != file_id]
-    data[_FILES] = updated_files
 
     try:
         storage_dir = get_odi_storage_dir()
         raw_filepath = os.path.join(storage_dir, f"{file_id}.xlsx")
         backup_deleted_file(target_file, raw_filepath, user)
-        save_odi_data(data)
+        await run_in_threadpool(delete_odi_file, file_id)
         if os.path.exists(raw_filepath):
             os.remove(raw_filepath)
     except Exception as e:
         print(f"Error al guardar tras eliminar base de datos en ODI: {e}")
 
-    return build_unified_payload(data, current_user=user)
+    return await run_in_threadpool(list_odi_summary, user)
 
 
 @router.get("/api/files/{file_id}/download")
 async def download_excel_file(file_id: str):
-    data = load_odi_data()
-    file_info = None
-    for f in data.get(_FILES, []):
-        if f.get("id") == file_id:
-            file_info = f
-            break
+    file_info = await run_in_threadpool(get_odi_file, file_id, False)
 
     if not file_info:
         return JSONResponse(status_code=404, content={_ERROR: "Base de datos no encontrada."})
@@ -480,8 +464,8 @@ async def download_excel_file(file_id: str):
     if os.path.exists(raw_path):
         file_bytes = await run_in_threadpool(leer_bytes, raw_path)
     else:
-        # Reconstrucción de respaldo si el archivo se subió antes de habilitar almacenamiento físico
-        rebuilt = rebuild_excel_from_data(file_info)
+        full_info = await run_in_threadpool(get_odi_file, file_id, True)
+        rebuilt = rebuild_excel_from_data(full_info)
         file_bytes = rebuilt.getvalue()
 
     return Response(
