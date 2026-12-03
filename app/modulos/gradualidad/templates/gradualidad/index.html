@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+
+{% block title %}Gradualidad - Art. 176 num. 1{% endblock %}
+
+{% block module_title %}
+<div class="module-header-title">
+    <span class="module-name">Gradualidad</span>
+    <span class="separator">|</span>
+    <span class="module-desc">Art. 176 num. 1</span>
+</div>
+{% endblock %}
+
+{% block head_extra %}
+<style>
+    .gr-wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 60px; font-family: var(--font-main, 'Segoe UI', sans-serif); color: #1e293b; }
+    .gr-intro { color: #64748b; font-size: 13.5px; margin: 0 0 20px; }
+    .gr-paso { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+    .gr-paso h2 { font-size: 15px; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+    .gr-num { width: 24px; height: 24px; border-radius: 50%; background: #b45309; color: #fff; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+    .gr-paso p.ayuda { color: #64748b; font-size: 12.5px; margin: 0 0 14px 34px; }
+    .gr-fila { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; margin-left: 34px; }
+    .gr-campo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #475569; min-width: 220px; flex: 1; }
+    .gr-campo input[type=file], .gr-campo input[type=date], .gr-campo input[type=text] { font-size: 12.5px; padding: 7px; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; }
+    .gr-btn { background: #b45309; color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+    .gr-btn:disabled { opacity: .55; cursor: wait; }
+    .gr-btn.sec { background: #fff; color: #b45309; border: 1px solid #b45309; }
+    .gr-msg { margin: 10px 0 0 34px; font-size: 12.5px; }
+    .gr-msg.ok { color: #15803d; } .gr-msg.err { color: #b91c1c; }
+    .gr-planos { margin: 8px 0 0 34px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .gr-chip { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }
+    .gr-chip.si { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+    .gr-chip.op { background: #fef9c3; color: #854d0e; border-color: #fde68a; }
+    .gr-res { display: none; }
+    .gr-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 14px; }
+    .gr-kpi { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; background: #fff; }
+    .gr-kpi b { display: block; font-size: 20px; } .gr-kpi span { font-size: 11.5px; color: #64748b; }
+    .gr-tabla { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .gr-tabla th { text-align: left; background: #f8fafc; padding: 7px 8px; border-bottom: 1px solid #e2e8f0; position: sticky; top: 0; }
+    .gr-tabla td { padding: 6px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+    .gr-tabla td.num { text-align: right; white-space: nowrap; }
+    .gr-scroll { max-height: 460px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .gr-pct { font-weight: 700; } .gr-pct.cero { color: #b91c1c; } .gr-pct.alto { color: #15803d; }
+    .gr-alerta { color: #b45309; font-size: 11.5px; }
+    .gr-filtros { display: flex; gap: 10px; align-items: center; margin: 14px 0 8px; flex-wrap: wrap; font-size: 12.5px; }
+    .gr-filtros input { padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12.5px; }
+    details.gr-det { margin: 12px 0 0 34px; font-size: 12.5px; color: #475569; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="gr-wrap">
+    <p class="gr-intro">Calcula la gradualidad (100, 98, 96, 90 o 0) de las RM de Chaski según RS 007 y RS 355, y la deuda resultante.</p>
+
+    <!-- Paso 1 -->
+    <section class="gr-paso">
+        <h2><span class="gr-num">1</span>Excel de Chaski</h2>
+        <p class="ayuda">Debe tener la columna RM. Se genera la consulta de valores para ejecutar en QueryTo (RSIRAT) y guardar como consulta_valores.txt.</p>
+        <div class="gr-fila">
+            <label class="gr-campo">Excel Chaski (.xlsx)
+                <input type="file" id="fChaski" accept=".xls,.xlsx,.csv">
+            </label>
+            <button class="gr-btn" id="bQuery1"><i class="fa-solid fa-download"></i>Query de valores</button>
+        </div>
+        <div class="gr-msg" id="m1"></div>
+    </section>
+
+    <!-- Paso 2 -->
+    <section class="gr-paso">
+        <h2><span class="gr-num">2</span>Consulta de valores</h2>
+        <p class="ayuda">Con consulta_valores.txt se generan las 8 consultas por RUC y periodo. Ejecutarlas en QueryTo y guardar los planos.</p>
+        <div class="gr-fila">
+            <label class="gr-campo">consulta_valores.txt
+                <input type="file" id="fValores" accept=".txt">
+            </label>
+            <button class="gr-btn" id="bQuery2"><i class="fa-solid fa-file-zipper"></i>Querys por RUC (.zip)</button>
+        </div>
+        <div class="gr-msg" id="m2"></div>
+    </section>
+
+    <!-- Paso 3 -->
+    <section class="gr-paso">
+        <h2><span class="gr-num">3</span>Planos y evaluación</h2>
+        <p class="ayuda">Seleccione todos los planos de QueryTo. Se reconocen por el nombre del archivo. Usa el Excel de Chaski del paso 1.</p>
+        <div class="gr-fila">
+            <label class="gr-campo">Planos (.txt, varios)
+                <input type="file" id="fPlanos" accept=".txt" multiple>
+            </label>
+            <label class="gr-campo">Comunicaciones Cuenta Única (opcional)
+                <input type="file" id="fCcuu" accept=".xls,.xlsx,.csv">
+            </label>
+            <label class="gr-campo">Comunicaciones SIGAD (opcional)
+                <input type="file" id="fSigad" accept=".xls,.xlsx,.csv">
+            </label>
+        </div>
+        <div class="gr-planos" id="chips"></div>
+        <details class="gr-det">
+            <summary>Opciones</summary>
+            <div class="gr-fila" style="margin: 10px 0 0;">
+                <label class="gr-campo" style="max-width: 200px;">Fecha de evaluación
+                    <input type="date" id="fCorte">
+                </label>
+                <label class="gr-campo">Feriados adicionales (dd/mm/aaaa, separados por coma)
+                    <input type="text" id="fFeriados" placeholder="01/12/2026, 24/12/2026">
+                </label>
+            </div>
+            <p style="margin: 8px 0 0;">La fecha de evaluación se usa como 7mo y 120avo día cuando el reclamo no está notificado.</p>
+        </details>
+        <div class="gr-fila" style="margin-top: 14px;">
+            <button class="gr-btn" id="bEvaluar"><i class="fa-solid fa-calculator"></i>Evaluar</button>
+        </div>
+        <div class="gr-msg" id="m3"></div>
+    </section>
+
+    <!-- Resultado -->
+    <section class="gr-paso gr-res" id="res">
+        <h2 style="justify-content: space-between;">
+            <span>Resultado</span>
+            <button class="gr-btn sec" id="bExcel"><i class="fa-solid fa-file-excel"></i>Descargar Excel</button>
+        </h2>
+        <div class="gr-kpis" id="kpis" style="margin-top: 12px;"></div>
+        <div class="gr-scroll"><table class="gr-tabla" id="tResumen"></table></div>
+        <div class="gr-filtros">
+            <input type="text" id="fBuscar" placeholder="Buscar RUC, RM o nombre">
+            <label><input type="checkbox" id="fSoloAlertas"> Solo con alertas</label>
+            <span id="cuenta" style="color:#64748b;"></span>
+        </div>
+        <div class="gr-scroll"><table class="gr-tabla" id="tFilas"></table></div>
+        <div id="noEval" style="margin-top: 12px; font-size: 12.5px;"></div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const $ = (id) => document.getElementById(id);
+    const PLANOS = [
+        ["consulta_valores", "consulta_valores", true], ["subsanacion", "subsanacion", true],
+        ["vencimiento", "vencimientos", true], ["vector", "vector", true], ["cas621", "cas621", true],
+        ["pagos_multas", "pagos", false], ["cpe", "cpe", false], ["ddp", "ddp", false]
+    ];
+    let resultado = null;
+
+    const fmt = (n) => (n === null || n === undefined) ? "" : Number(n).toLocaleString("es-PE", { maximumFractionDigits: 2 });
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function msg(id, texto, ok) {
+        const el = $(id);
+        el.textContent = texto;
+        el.className = "gr-msg " + (ok ? "ok" : "err");
+    }
+
+    async function errorDe(r) {
+        try { const j = await r.json(); return j.detail || j.error || r.statusText; } catch (e) { return r.statusText; }
+    }
+
+    function descargar(blob, nombre) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = nombre;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    async function enviar(boton, url, datos) {
+        boton.disabled = true;
+        try { return await fetch(url, { method: "POST", body: datos }); }
+        finally { boton.disabled = false; }
+    }
+
+    $("bQuery1").onclick = async () => {
+        const f = $("fChaski").files[0];
+        if (!f) return msg("m1", "Seleccione el Excel de Chaski.");
+        const d = new FormData(); d.append("chaski", f);
+        const r = await enviar($("bQuery1"), "/gradualidad/api/query-valores", d);
+        if (!r.ok) return msg("m1", await errorDe(r));
+        descargar(await r.blob(), "q_consulta_valor.sql");
+        msg("m1", r.headers.get("X-Total-RM") + " RM en la consulta.", true);
+    };
+
+    $("bQuery2").onclick = async () => {
+        const f = $("fValores").files[0];
+        if (!f) return msg("m2", "Seleccione consulta_valores.txt.");
+        const d = new FormData(); d.append("consulta_valores", f);
+        const r = await enviar($("bQuery2"), "/gradualidad/api/querys", d);
+        if (!r.ok) return msg("m2", await errorDe(r));
+        descargar(await r.blob(), "querys_gradualidad.zip");
+        msg("m2", r.headers.get("X-Rucs") + " RUC, periodos " + r.headers.get("X-Periodos") + ".", true);
+    };
+
+    function pintarChips() {
+        const nombres = Array.from($("fPlanos").files).map((f) => f.name.toLowerCase());
+        const vistos = new Set();
+        nombres.forEach((n) => { const p = PLANOS.find(([k]) => n.includes(k)); if (p) vistos.add(p[1]); });
+        $("chips").innerHTML = PLANOS.map(([, t, req]) =>
+            `<span class="gr-chip ${vistos.has(t) ? "si" : (req ? "" : "op")}">${t}${req ? "" : " (opcional)"}</span>`).join("");
+    }
+    $("fPlanos").onchange = pintarChips;
+    pintarChips();
+
+    $("bEvaluar").onclick = async () => {
+        const ch = $("fChaski").files[0];
+        if (!ch) return msg("m3", "Seleccione el Excel de Chaski en el paso 1.");
+        if (!$("fPlanos").files.length) return msg("m3", "Seleccione los planos.");
+        const d = new FormData();
+        d.append("chaski", ch);
+        Array.from($("fPlanos").files).forEach((f) => d.append("planos", f));
+        if ($("fValores").files[0] && !Array.from($("fPlanos").files).some((f) => f.name.toLowerCase().includes("consulta_valores")))
+            d.append("planos", $("fValores").files[0]);
+        if ($("fCcuu").files[0]) d.append("ccuu", $("fCcuu").files[0]);
+        if ($("fSigad").files[0]) d.append("sigad", $("fSigad").files[0]);
+        d.append("fecha_corte", $("fCorte").value);
+        d.append("feriados_extra", $("fFeriados").value);
+        msg("m3", "Evaluando...", true);
+        const r = await enviar($("bEvaluar"), "/gradualidad/api/evaluar", d);
+        if (!r.ok) { $("res").style.display = "none"; return msg("m3", await errorDe(r)); }
+        resultado = await r.json();
+        let texto = resultado.total + " RM evaluadas.";
+        if (resultado.faltan_opcionales.length) texto += " Sin planos opcionales: " + resultado.faltan_opcionales.join(", ") + ".";
+        if (resultado.ignorados.length) texto += " Ignorados: " + resultado.ignorados.join(", ") + ".";
+        msg("m3", texto, true);
+        pintarResultado();
+    };
+
+    function pintarResultado() {
+        const r = resultado;
+        const deuda = r.resumen.reduce((a, x) => a + x.deuda, 0);
+        const monto = r.resumen.reduce((a, x) => a + x.monto, 0);
+        const conGrad = r.resumen.filter((x) => x.gradualidad > 0).reduce((a, x) => a + x.cantidad, 0);
+        $("kpis").innerHTML = [
+            [r.total, "RM evaluadas"], [conGrad, "Con gradualidad"], [r.con_alertas, "Con alertas"],
+            [r.no_evaluadas.length, "No evaluadas"], ["S/ " + fmt(monto), "Monto multas"], ["S/ " + fmt(deuda), "Deuda con gradualidad"]
+        ].map(([v, t]) => `<div class="gr-kpi"><b>${v}</b><span>${t}</span></div>`).join("");
+
+        $("tResumen").innerHTML = "<tr><th>Gradualidad</th><th>Cantidad</th><th>Monto multas</th><th>Deuda con gradualidad</th></tr>" +
+            r.resumen.map((x) => `<tr><td class="gr-pct">${x.gradualidad}%</td><td class="num">${x.cantidad}</td>
+                <td class="num">${fmt(x.monto)}</td><td class="num">${fmt(x.deuda)}</td></tr>`).join("");
+
+        $("noEval").innerHTML = r.no_evaluadas.length
+            ? "<b>RM sin datos en consulta_valores:</b> " + r.no_evaluadas.map((x) => esc(x.RM)).join(", ") : "";
+        $("res").style.display = "block";
+        pintarFilas();
+    }
+
+    function pintarFilas() {
+        const q = $("fBuscar").value.trim().toLowerCase();
+        const solo = $("fSoloAlertas").checked;
+        const filas = resultado.filas.filter((f) =>
+            (!solo || f.Alertas) && (!q || [f.RUC, f.RM, f.Nombre].join(" ").toLowerCase().includes(q)));
+        $("cuenta").textContent = filas.length + " de " + resultado.filas.length;
+        $("tFilas").innerHTML = "<tr><th>RUC</th><th>Nombre</th><th>RM</th><th>Periodo</th><th>Norma</th><th>Régimen</th>" +
+            "<th>Multa</th><th>%</th><th>Deuda</th><th>Motivo</th></tr>" +
+            filas.slice(0, 500).map((f) => {
+                const g = f["Gradualidad %"];
+                return `<tr><td>${esc(f.RUC)}</td><td>${esc(f.Nombre)}</td><td>${esc(f.RM)}</td><td>${esc(f.Periodo)}</td>
+                <td>${esc(f.Norma)}</td><td>${esc(f["Régimen"])}</td><td class="num">${fmt(f["Monto multa"])}</td>
+                <td class="num gr-pct ${g === 0 ? "cero" : (g >= 98 ? "alto" : "")}">${g}</td>
+                <td class="num">${fmt(f["Deuda con gradualidad"])}</td>
+                <td>${esc(f.Motivo)}${f.Alertas ? `<div class="gr-alerta">${esc(f.Alertas)}</div>` : ""}</td></tr>`;
+            }).join("");
+    }
+    $("fBuscar").oninput = pintarFilas;
+    $("fSoloAlertas").onchange = pintarFilas;
+
+    $("bExcel").onclick = () => {
+        if (!resultado) return;
+        const bin = atob(resultado.excel);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        descargar(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), resultado.excel_nombre);
+    };
+})();
+</script>
+{% endblock %}
