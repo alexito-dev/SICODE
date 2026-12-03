@@ -1,0 +1,55 @@
+name: Pruebas y matriz de versiones
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Un solo run a la vez en main: la matriz se regenera sobre el ultimo commit.
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pytest:
+    # SICODE usa pywin32 (Windows), por eso se prueba en Windows.
+    runs-on: windows-latest
+    permissions:
+      contents: write # para subir la matriz regenerada
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # el historial completo alimenta la matriz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest pytest-cov
+      - name: Ejecutar pruebas
+        run: >
+          python -m pytest -q --cov=app --cov-report=term
+          --junitxml="$RUNNER_TEMP/junit.xml" --cov-report=xml:"$RUNNER_TEMP/cov.xml"
+
+      - name: Regenerar matriz de control de versiones
+        if: github.event_name == 'push'
+        run: python scripts/generar_matriz.py "$RUNNER_TEMP/junit.xml" "$RUNNER_TEMP/cov.xml"
+      - name: Subir matriz si cambio
+        if: github.event_name == 'push'
+        run: |
+          if git diff --quiet -- docs/MATRIZ_CONTROL_VERSIONES.md; then
+            echo "La matriz ya estaba al dia."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/MATRIZ_CONTROL_VERSIONES.md docs/Matriz_Registro_Control_de_Versiones.xlsx
+          git commit -m "chore(matriz): actualizar matriz de control de versiones [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
