@@ -82,7 +82,7 @@ TOTAL_COB = f"{float(cov_root.get('line-rate')) * 100:.1f}%"
 # (id, componente, descripcion, archivos, pruebas, rutas_cobertura, evidencia_extra)
 C = [
     ("SICODE-001-AUTH", "Núcleo de autenticación y sesiones",
-     "Inicio de sesión con contraseñas bcrypt, cookie de sesión firmada (HMAC), recordarme, recuperación de clave por correo y gestión de usuarios por rol (Administrador, Supervisor, Colaborador Plus, Colaborador).",
+     "Inicio de sesión con usuario y contraseña, cookie de sesión firmada (HMAC), recordarme, recuperación de clave por correo y gestión de usuarios por rol (Administrador, Supervisor, Colaborador Plus, Colaborador).",
      ["app/modulos/auth", "app/core/security.py"], ["test_auth_repositorio", "test_divisiones"], ["app/modulos/auth", "app/core/security.py"], None),
     ("SICODE-002-HUB", "Hub de inicio",
      "Vista centralizada de los módulos según rol y división, búsqueda de herramientas, orden personalizado y registro de módulos más usados.",
